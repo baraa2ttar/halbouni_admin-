@@ -1,0 +1,80 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constant/app_colors.dart';
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/services/setup_service_locator.dart';
+import '../../../../core/widgets/admin_shell.dart';
+import '../../../categories/domain/entities/category_entity.dart';
+import '../../../categories/presentation/manager/categories_cubit/categories_cubit.dart';
+import '../manager/books_cubit/admin_books_cubit.dart';
+import '../widgets/book_form.dart';
+
+class AddBookView extends StatelessWidget {
+  const AddBookView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<AdminBooksCubit>()),
+        BlocProvider(
+          create: (_) => getIt<CategoriesCubit>()..fetchCategories(),
+        ),
+      ],
+      child: AdminPageContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextButton.icon(
+              onPressed: () => context.pop(),
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Back to Books'),
+            ),
+            const SizedBox(height: 16),
+            BlocConsumer<AdminBooksCubit, AdminBooksState>(
+              listener: (context, state) {
+                if (state is AdminBooksFailure) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(state.message),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
+              },
+              builder: (context, booksState) {
+                return BlocBuilder<CategoriesCubit, CategoriesState>(
+                  builder: (context, categoriesState) {
+                    final categories = categoriesState is CategoriesLoaded
+                        ? categoriesState.categories
+                        : <CategoryEntity>[];
+
+                    if (categoriesState is CategoriesLoading) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    return BookForm(
+                      categories: categories,
+                      isLoading: booksState is AdminBooksLoading,
+                      onSubmit: (book) async {
+                        final success = await context
+                            .read<AdminBooksCubit>()
+                            .addBook(book);
+                        if (success && context.mounted) {
+                          context.go(AppRouter.kBooks);
+                        }
+                        return success;
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

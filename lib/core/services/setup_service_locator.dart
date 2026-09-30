@@ -1,0 +1,112 @@
+import 'package:get_it/get_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../features/auth/data/repos/auth_repo_impl.dart';
+import '../../features/auth/domain/repos/auth_repo.dart';
+import '../../features/auth/domain/use_cases/sign_in_use_case.dart';
+import '../../features/auth/domain/use_cases/sign_out_use_case.dart';
+import '../../features/auth/presentation/manager/auth_cubit/auth_cubit.dart';
+import '../../features/books/data/repos/books_repo_impl.dart';
+import '../../features/books/domain/repos/books_repo.dart';
+import '../../features/books/domain/use_cases/add_book_use_case.dart';
+import '../../features/books/domain/use_cases/delete_book_use_case.dart';
+import '../../features/books/domain/use_cases/fetch_book_by_id_use_case.dart';
+import '../../features/books/domain/use_cases/fetch_books_use_case.dart';
+import '../../features/books/domain/use_cases/update_book_use_case.dart';
+import '../../features/books/domain/use_cases/update_price_use_case.dart';
+import '../../features/books/presentation/manager/books_cubit/admin_books_cubit.dart';
+import '../../features/categories/data/repos/categories_repo_impl.dart';
+import '../../features/categories/domain/repos/categories_repo.dart';
+import '../../features/categories/domain/use_cases/add_category_use_case.dart';
+import '../../features/categories/domain/use_cases/delete_category_use_case.dart';
+import '../../features/categories/domain/use_cases/fetch_categories_use_case.dart';
+import '../../features/categories/domain/use_cases/update_category_use_case.dart';
+import '../../features/categories/presentation/manager/categories_cubit/categories_cubit.dart';
+import '../../features/dashboard/data/repos/dashboard_repo_impl.dart';
+import '../../features/dashboard/domain/repos/dashboard_repo.dart';
+import '../../features/dashboard/domain/use_cases/fetch_dashboard_stats_use_case.dart';
+import '../../features/dashboard/presentation/manager/dashboard_cubit/dashboard_cubit.dart';
+import '../../features/orders/data/repos/orders_repo_impl.dart';
+import '../../features/orders/domain/repos/orders_repo.dart';
+import '../../features/orders/domain/use_cases/export_orders_csv_use_case.dart';
+import '../../features/orders/domain/use_cases/fetch_orders_use_case.dart';
+import '../../features/orders/domain/use_cases/update_order_status_use_case.dart';
+import '../../features/orders/presentation/manager/orders_cubit/orders_cubit.dart';
+
+final getIt = GetIt.instance;
+
+void setupServiceLocator() {
+  final supabase = Supabase.instance.client;
+
+  getIt.registerLazySingleton<SupabaseClient>(() => supabase);
+
+  getIt.registerLazySingleton<AuthRepo>(
+    () => AuthRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => SignInUseCase(getIt()));
+  getIt.registerLazySingleton(() => SignOutUseCase(getIt()));
+  getIt.registerFactory(
+    () => AuthCubit(
+      signInUseCase: getIt(),
+      signOutUseCase: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<CategoriesRepo>(
+    () => CategoriesRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => FetchCategoriesUseCase(getIt()));
+  getIt.registerLazySingleton(() => AddCategoryUseCase(getIt()));
+  getIt.registerLazySingleton(() => UpdateCategoryUseCase(getIt()));
+  getIt.registerLazySingleton(() => DeleteCategoryUseCase(getIt()));
+  getIt.registerFactory(
+    () => CategoriesCubit(
+      fetchCategoriesUseCase: getIt(),
+      addCategoryUseCase: getIt(),
+      updateCategoryUseCase: getIt(),
+      deleteCategoryUseCase: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<BooksRepo>(
+    () => BooksRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => FetchBooksUseCase(getIt()));
+  getIt.registerLazySingleton(() => FetchBookByIdUseCase(getIt()));
+  getIt.registerLazySingleton(() => AddBookUseCase(getIt()));
+  getIt.registerLazySingleton(() => UpdateBookUseCase(getIt()));
+  getIt.registerLazySingleton(() => UpdatePriceUseCase(getIt()));
+  getIt.registerLazySingleton(() => DeleteBookUseCase(getIt()));
+  getIt.registerFactory(
+    () => AdminBooksCubit(
+      fetchBooksUseCase: getIt(),
+      fetchBookByIdUseCase: getIt(),
+      addBookUseCase: getIt(),
+      updateBookUseCase: getIt(),
+      updatePriceUseCase: getIt(),
+      deleteBookUseCase: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<OrdersRepo>(
+    () => OrdersRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => FetchOrdersUseCase(getIt()));
+  getIt.registerLazySingleton(() => UpdateOrderStatusUseCase(getIt()));
+  getIt.registerLazySingleton(() => ExportOrdersCsvUseCase(getIt()));
+  getIt.registerFactory(
+    () => OrdersCubit(
+      fetchOrdersUseCase: getIt(),
+      updateOrderStatusUseCase: getIt(),
+      exportOrdersCsvUseCase: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<DashboardRepo>(
+    () => DashboardRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => FetchDashboardStatsUseCase(getIt()));
+  getIt.registerFactory(
+    () => DashboardCubit(fetchDashboardStatsUseCase: getIt()),
+  );
+}

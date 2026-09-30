@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../constant/app_colors.dart';
+import '../constant/app_text_styles.dart';
+import '../routing/app_router.dart';
+import '../services/setup_service_locator.dart';
+import '../utils/responsive_utils.dart';
+import '../../features/auth/domain/repos/auth_repo.dart';
+import 'admin_sidebar.dart';
+
+class AdminShell extends StatefulWidget {
+  final Widget child;
+  final String currentRoute;
+  final String? title;
+
+  const AdminShell({
+    super.key,
+    required this.child,
+    required this.currentRoute,
+    this.title,
+  });
+
+  @override
+  State<AdminShell> createState() => _AdminShellState();
+}
+
+class _AdminShellState extends State<AdminShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  Future<void> _navigate(String route) async {
+    if (route == AppRouter.kLogin) {
+      await getIt<AuthRepo>().signOut();
+      if (!mounted) return;
+      context.go(AppRouter.kLogin);
+      if (ResponsiveUtils.isMobile(context)) {
+        _scaffoldKey.currentState?.closeDrawer();
+      }
+      return;
+    }
+
+    if (route == widget.currentRoute) {
+      if (ResponsiveUtils.isMobile(context)) {
+        _scaffoldKey.currentState?.closeDrawer();
+      }
+      return;
+    }
+    context.go(route);
+    if (ResponsiveUtils.isMobile(context)) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
+  }
+
+  String get _pageTitle {
+    if (widget.title != null) return widget.title!;
+    for (final item in adminNavItems) {
+      if (widget.currentRoute == item.route ||
+          (item.route == '/books' &&
+              widget.currentRoute.startsWith('/books'))) {
+        return item.label;
+      }
+    }
+    return 'Admin';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = ResponsiveUtils.isMobile(context);
+    final isTablet = ResponsiveUtils.isTablet(context);
+    final isDesktop = ResponsiveUtils.isDesktop(context);
+
+    if (isMobile) {
+      return _buildMobileLayout();
+    }
+
+    if (isTablet) {
+      return _buildTabletLayout();
+    }
+
+    return _buildDesktopLayout(isDesktop);
+  }
+
+  Widget _buildMobileLayout() {
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: AppColors.background,
+      drawer: Drawer(
+        child: AdminSidebar(
+          currentRoute: widget.currentRoute,
+          onNavigate: _navigate,
+        ),
+      ),
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        title: Text(_pageTitle, style: AppTextStyles.heading3),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: AppColors.border, height: 1),
+        ),
+      ),
+      body: widget.child,
+    );
+  }
+
+  Widget _buildTabletLayout() {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Row(
+        children: [
+          AdminSidebar(
+            currentRoute: widget.currentRoute,
+            onNavigate: _navigate,
+            isCollapsed: true,
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                _buildTopBar(compact: true),
+                Expanded(child: widget.child),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopLayout(bool isDesktop) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Row(
+        children: [
+          AdminSidebar(
+            currentRoute: widget.currentRoute,
+            onNavigate: _navigate,
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                _buildTopBar(compact: false),
+                Expanded(child: widget.child),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopBar({required bool compact}) {
+    return Container(
+      height: 64,
+      padding: EdgeInsets.symmetric(
+        horizontal: ResponsiveUtils.contentPadding(context),
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _pageTitle,
+              style: compact ? AppTextStyles.heading3 : AppTextStyles.heading2,
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.admin_panel_settings,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Text(
+                  'Admin',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class AdminPageContent extends StatelessWidget {
+  final Widget child;
+  final Widget? headerAction;
+
+  const AdminPageContent({
+    super.key,
+    required this.child,
+    this.headerAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(ResponsiveUtils.contentPadding(context)),
+      child: child,
+    );
+  }
+}
+
+class ResponsiveGrid extends StatelessWidget {
+  final List<Widget> children;
+  final double spacing;
+
+  const ResponsiveGrid({
+    super.key,
+    required this.children,
+    this.spacing = 16,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = ResponsiveUtils.gridColumns(context);
+
+    if (columns == 1) {
+      return Column(
+        children: children
+            .map((child) => Padding(
+                  padding: EdgeInsets.only(bottom: spacing),
+                  child: child,
+                ))
+            .toList(),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final itemWidth =
+            (constraints.maxWidth - (spacing * (columns - 1))) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: children
+              .map((child) => SizedBox(width: itemWidth, child: child))
+              .toList(),
+        );
+      },
+    );
+  }
+}
