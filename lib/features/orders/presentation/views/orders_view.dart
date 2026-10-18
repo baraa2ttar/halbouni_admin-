@@ -43,13 +43,12 @@ class _OrdersViewBody extends StatelessWidget {
 
     if (!context.mounted || range == null) return;
 
-    context.read<OrdersCubit>().fetchOrders(
-          filters: OrderFilters(
-            status: filters.status,
-            startDate: range.start,
-            endDate: range.end,
-          ),
-        );
+    // fetchOrders() lost its named `filters:` parameter when it was fixed to
+    // match how the cubit's own methods call it (positionally). Use the
+    // cubit's own setDateRange() instead of reconstructing OrderFilters by
+    // hand here — it already does exactly this against the cubit's current
+    // state, preserving the existing status filter.
+    context.read<OrdersCubit>().setDateRange(range.start, range.end);
   }
 
   @override
@@ -113,7 +112,7 @@ class _OrdersViewBody extends StatelessWidget {
                     SizedBox(
                       width: 180,
                       child: DropdownButtonFormField<String?>(
-                        value: filters.status,
+                        initialValue: filters.status,
                         decoration: const InputDecoration(
                           labelText: 'Status',
                           isDense: true,
@@ -134,13 +133,7 @@ class _OrdersViewBody extends StatelessWidget {
                         ],
                         onChanged: (value) => context
                             .read<OrdersCubit>()
-                            .fetchOrders(
-                              filters: OrderFilters(
-                                status: value,
-                                startDate: filters.startDate,
-                                endDate: filters.endDate,
-                              ),
-                            ),
+                            .setStatusFilter(value),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -155,9 +148,7 @@ class _OrdersViewBody extends StatelessWidget {
                     if (filters.startDate != null || filters.status != null)
                       TextButton(
                         onPressed: () =>
-                            context.read<OrdersCubit>().fetchOrders(
-                                  filters: const OrderFilters(),
-                                ),
+                            context.read<OrdersCubit>().clearFilters(),
                         child: const Text('Clear filters'),
                       ),
                   ],

@@ -128,7 +128,7 @@ class _BooksListViewBody extends StatelessWidget {
                           onRetry: () => cubit.fetchBooks(),
                         ),
                       _ when page == null => const SizedBox(height: 300),
-                      _ when page!.items.isEmpty => EmptyState(
+                      _ when page.items.isEmpty => EmptyState(
                           icon: Icons.menu_book_outlined,
                           message: includeArchived
                               ? 'No books found.'
@@ -138,14 +138,14 @@ class _BooksListViewBody extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             BooksDataTable(
-                              books: page!.items,
+                              books: page.items,
                               onPriceUpdate: cubit.updatePrice,
                               onActiveChanged: cubit.setBookActive,
                             ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                               child: PaginationBar(
-                                result: page!,
+                                result: page,
                                 itemLabel: 'books',
                                 onPageChanged: cubit.setPage,
                                 onPageSizeChanged: cubit.setPageSize,

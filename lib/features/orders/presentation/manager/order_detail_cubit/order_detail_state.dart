@@ -1,7 +1,11 @@
 part of 'order_detail_cubit.dart';
 
 @immutable
-sealed class OrderDetailState {}
+sealed class OrderDetailState {
+  // Subclasses declare const constructors, which requires a const super
+  // constructor to call — the implicit default one isn't const.
+  const OrderDetailState();
+}
 
 final class OrderDetailInitial extends OrderDetailState {}
 
@@ -16,7 +20,7 @@ final class OrderDetailLoaded extends OrderDetailState {
 
 final class OrderDetailFailure extends OrderDetailState {
   final String message;
-  OrderDetailFailure(this.message);
+  const OrderDetailFailure(this.message);
 }
 
 /// The status change was rejected by the RPC; [message] is the error Postgres

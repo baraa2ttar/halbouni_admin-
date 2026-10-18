@@ -11,6 +11,7 @@ import '../../features/books/presentation/views/books_list_view.dart';
 import '../../features/books/presentation/views/edit_book_view.dart';
 import '../../features/categories/presentation/views/categories_view.dart';
 import '../../features/dashboard/presentation/views/dashboard_view.dart';
+import '../../features/orders/presentation/views/order_detail_view.dart';
 import '../../features/orders/presentation/views/orders_view.dart';
 import 'go_router_refresh_stream.dart';
 
@@ -22,6 +23,9 @@ abstract class AppRouter {
   static const kEditBook = '/books/edit/:id';
   static const kCategories = '/categories';
   static const kOrders = '/orders';
+  static const kOrderDetail = '/orders/:id';
+
+  static String orderDetailPath(String id) => '/orders/$id';
 
   static String _currentRoute(GoRouterState state) {
     final location = state.matchedLocation;
@@ -82,6 +86,16 @@ abstract class AppRouter {
             builder: (_, __) => const OrdersView(),
           ),
         ],
+      ),
+      // Outside the ShellRoute, deliberately: this is a drill-down reached by
+      // tapping a row, not a sidebar destination, so it gets its own pushed
+      // screen with a real back button instead of the shell's chrome.
+      GoRoute(
+        path: kOrderDetail,
+        builder: (_, state) {
+          final id = state.pathParameters['id']!;
+          return OrderDetailView(orderId: id);
+        },
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

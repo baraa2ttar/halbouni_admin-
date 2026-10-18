@@ -2,8 +2,8 @@ import 'package:bloc/bloc.dart';
 import 'package:dartz/dartz.dart';
 import 'package:meta/meta.dart';
 
-import '../../../../core/entities/paged_result.dart';
-import '../../../../core/errors/failure.dart';
+import '../../../../../core/entities/paged_result.dart';
+import '../../../../../core/errors/failure.dart';
 import '../../../domain/entities/book_entity.dart';
 import '../../../domain/repos/books_repo.dart';
 import '../../../domain/use_cases/add_book_use_case.dart';
@@ -38,7 +38,9 @@ class AdminBooksCubit extends Cubit<AdminBooksState> {
   /// the list it was triggered from.
   PagedResult<BookEntity>? _lastGoodPage;
 
-  Future<void> fetchBooks({BookQuery? query}) async {
+  // Same mismatch as OrdersCubit.fetchOrders: named parameter declared, but
+  // called positionally everywhere below.
+  Future<void> fetchBooks([BookQuery? query]) async {
     if (query != null) _query = query;
     emit(AdminBooksLoading());
     final result = await fetchBooksUseCase(_query);

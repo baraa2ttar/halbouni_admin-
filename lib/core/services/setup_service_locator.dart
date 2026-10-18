@@ -9,9 +9,9 @@ import '../../features/auth/presentation/manager/auth_cubit/auth_cubit.dart';
 import '../../features/books/data/repos/books_repo_impl.dart';
 import '../../features/books/domain/repos/books_repo.dart';
 import '../../features/books/domain/use_cases/add_book_use_case.dart';
-import '../../features/books/domain/use_cases/delete_book_use_case.dart';
 import '../../features/books/domain/use_cases/fetch_book_by_id_use_case.dart';
 import '../../features/books/domain/use_cases/fetch_books_use_case.dart';
+import '../../features/books/domain/use_cases/set_book_active_use_case.dart';
 import '../../features/books/domain/use_cases/update_book_use_case.dart';
 import '../../features/books/domain/use_cases/update_price_use_case.dart';
 import '../../features/books/presentation/manager/books_cubit/admin_books_cubit.dart';
@@ -29,8 +29,10 @@ import '../../features/dashboard/presentation/manager/dashboard_cubit/dashboard_
 import '../../features/orders/data/repos/orders_repo_impl.dart';
 import '../../features/orders/domain/repos/orders_repo.dart';
 import '../../features/orders/domain/use_cases/export_orders_csv_use_case.dart';
+import '../../features/orders/domain/use_cases/fetch_order_detail_use_case.dart';
 import '../../features/orders/domain/use_cases/fetch_orders_use_case.dart';
 import '../../features/orders/domain/use_cases/update_order_status_use_case.dart';
+import '../../features/orders/presentation/manager/order_detail_cubit/order_detail_cubit.dart';
 import '../../features/orders/presentation/manager/orders_cubit/orders_cubit.dart';
 
 final getIt = GetIt.instance;
@@ -76,7 +78,10 @@ void setupServiceLocator() {
   getIt.registerLazySingleton(() => AddBookUseCase(getIt()));
   getIt.registerLazySingleton(() => UpdateBookUseCase(getIt()));
   getIt.registerLazySingleton(() => UpdatePriceUseCase(getIt()));
-  getIt.registerLazySingleton(() => DeleteBookUseCase(getIt()));
+  // Was DeleteBookUseCase, a class that didn't exist anywhere in the repo —
+  // leftover from before the soft-delete migration to SetBookActiveUseCase.
+  // This made the whole app fail to compile.
+  getIt.registerLazySingleton(() => SetBookActiveUseCase(getIt()));
   getIt.registerFactory(
     () => AdminBooksCubit(
       fetchBooksUseCase: getIt(),
@@ -84,7 +89,7 @@ void setupServiceLocator() {
       addBookUseCase: getIt(),
       updateBookUseCase: getIt(),
       updatePriceUseCase: getIt(),
-      deleteBookUseCase: getIt(),
+      setBookActiveUseCase: getIt(),
     ),
   );
 
@@ -92,6 +97,7 @@ void setupServiceLocator() {
     () => OrdersRepoImpl(supabase: getIt()),
   );
   getIt.registerLazySingleton(() => FetchOrdersUseCase(getIt()));
+  getIt.registerLazySingleton(() => FetchOrderDetailUseCase(getIt()));
   getIt.registerLazySingleton(() => UpdateOrderStatusUseCase(getIt()));
   getIt.registerLazySingleton(() => ExportOrdersCsvUseCase(getIt()));
   getIt.registerFactory(
@@ -99,6 +105,14 @@ void setupServiceLocator() {
       fetchOrdersUseCase: getIt(),
       updateOrderStatusUseCase: getIt(),
       exportOrdersCsvUseCase: getIt(),
+    ),
+  );
+  // Was built in an earlier session but never registered, so the detail
+  // screen (also never built until now) had no way to exist either.
+  getIt.registerFactory(
+    () => OrderDetailCubit(
+      fetchOrderDetailUseCase: getIt(),
+      updateOrderStatusUseCase: getIt(),
     ),
   );
 

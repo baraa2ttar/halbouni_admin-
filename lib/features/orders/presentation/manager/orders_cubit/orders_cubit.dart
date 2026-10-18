@@ -1,9 +1,7 @@
 import 'package:bloc/bloc.dart';
-import 'package:dartz/dartz.dart';
 import 'package:meta/meta.dart';
 
-import '../../../../core/entities/paged_result.dart';
-import '../../../../core/errors/failure.dart';
+import '../../../../../core/entities/paged_result.dart';
 import '../../../domain/entities/order_entity.dart';
 import '../../../domain/repos/orders_repo.dart';
 import '../../../domain/use_cases/export_orders_csv_use_case.dart';
@@ -25,7 +23,11 @@ class OrdersCubit extends Cubit<OrdersState> {
 
   OrderFilters _filters = const OrderFilters();
 
-  Future<void> fetchOrders({OrderFilters? filters}) async {
+  // Was declared with a named parameter ({OrderFilters? filters}) but every
+  // call site below passes it positionally (fetchOrders(_filters.copyWith(
+  // ...))) — that mismatch, not the UseCase base class, was the actual
+  // cause of the "too many positional arguments" errors here.
+  Future<void> fetchOrders([OrderFilters? filters]) async {
     if (filters != null) _filters = filters;
     emit(OrdersLoading());
     final result = await fetchOrdersUseCase(_filters);

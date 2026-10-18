@@ -16,10 +16,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     required this.updateOrderStatusUseCase,
   }) : super(OrderDetailInitial());
 
-  String _orderId = '';
-
   Future<void> fetch(String orderId) async {
-    _orderId = orderId;
     emit(OrderDetailLoading());
     final result = await fetchOrderDetailUseCase(orderId);
     result.fold(

@@ -20,7 +20,7 @@ void downloadCsv(String content, String filename) {
     ..href = url
     ..download = filename
     ..style.display = 'none';
-  web.document.body!.append(anchor.toJS);
+  web.document.body!.append(anchor);
   anchor.click();
   anchor.remove();
   web.URL.revokeObjectURL(url);

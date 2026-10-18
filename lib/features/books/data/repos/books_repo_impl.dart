@@ -26,11 +26,13 @@ class BooksRepoImpl implements BooksRepo {
     try {
       final offset = (query.page - 1) * query.pageSize;
 
-      var builder = _supabase
-          .from('products')
-          .select(_selectQuery, count: CountOption.exact)
-          .order('created_at', ascending: false)
-          .range(offset, offset + query.pageSize - 1);
+      // `count:` as a named param on .select() is the old (pre-v2) API and
+      // no longer exists. Filters (.eq/.ilike) only exist on
+      // PostgrestFilterBuilder; .order()/.range() return
+      // PostgrestTransformBuilder, which drops them — so filters must be
+      // applied first, with .count() chained last (it's defined on
+      // PostgrestTransformBuilder too, so it works after order/range).
+      var builder = _supabase.from('products').select(_selectQuery);
 
       if (!query.includeArchived) {
         builder = builder.eq('is_active', true);
@@ -39,7 +41,10 @@ class BooksRepoImpl implements BooksRepo {
         builder = builder.ilike('name', '%${query.search!.trim()}%');
       }
 
-      final response = await builder;
+      final response = await builder
+          .order('created_at', ascending: false)
+          .range(offset, offset + query.pageSize - 1)
+          .count(CountOption.exact);
 
       final books = response.data
           .map((row) => BookModel.fromJson(row))

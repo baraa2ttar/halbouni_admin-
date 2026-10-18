@@ -28,11 +28,12 @@ class OrdersRepoImpl implements OrdersRepo {
     try {
       final offset = (filters.page - 1) * filters.pageSize;
 
-      var builder = _supabase
-          .from('orders')
-          .select(_listSelect, count: CountOption.exact)
-          .order('created_at', ascending: false)
-          .range(offset, offset + filters.pageSize - 1);
+      // Same rule as BooksRepoImpl: filters must be applied while the
+      // builder is still a PostgrestFilterBuilder, before .order()/.range()
+      // turn it into a PostgrestTransformBuilder (which doesn't have
+      // .eq/.gte/.lte). .count() is chained last — it's defined on
+      // PostgrestTransformBuilder too, so it still works after order/range.
+      var builder = _supabase.from('orders').select(_listSelect);
 
       if (filters.status != null && filters.status!.isNotEmpty) {
         builder = builder.eq('status', filters.status!);
@@ -57,7 +58,10 @@ class OrdersRepoImpl implements OrdersRepo {
         builder = builder.lte('created_at', endOfDay.toIso8601String());
       }
 
-      final response = await builder;
+      final response = await builder
+          .order('created_at', ascending: false)
+          .range(offset, offset + filters.pageSize - 1)
+          .count(CountOption.exact);
 
       final orders = response.data
           .map((row) => OrderModel.fromJson(row))

@@ -21,7 +21,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://test.supabase.co',
-      anonKey: 'test-anon-key',
+      // anonKey is deprecated in favor of publishableKey as of a recent
+      // supabase_flutter release.
+      publishableKey: 'test-anon-key',
     );
     setupServiceLocator();
   });
