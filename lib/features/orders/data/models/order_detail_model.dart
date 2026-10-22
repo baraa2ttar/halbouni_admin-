@@ -18,6 +18,13 @@ class OrderDetailModel extends OrderDetailEntity {
       items: items,
     );
   }
+
+  /// Copy with a different customer email on the nested order. `order` is always
+  /// an `OrderModel` here, so the cast is safe.
+  OrderDetailModel withOrderEmail(String? email) => OrderDetailModel(
+        order: (order as OrderModel).withCustomerEmail(email),
+        items: items,
+      );
 }
 
 class OrderItemModel extends OrderItemEntity {

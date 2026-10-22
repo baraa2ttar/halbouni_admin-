@@ -81,10 +81,21 @@ class _AuthLoginViewState extends State<AuthLoginView> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Icon(
-                              Icons.storefront,
-                              size: 48,
-                              color: AppColors.primary,
+                            Center(
+                              child: Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Icon(
+                                  Icons.storefront,
+                                  size: 32,
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 16),
                             Text(

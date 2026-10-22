@@ -89,7 +89,9 @@ class _OrderDetailViewBody extends StatelessWidget {
               ),
               child: ResponsiveUtils.isMobile(context)
                   ? _MobileDetailLayout(detail: detail)
-                  : _WideDetailLayout(detail: detail),
+                  : ResponsiveUtils.isTablet(context)
+                      ? _TabletDetailLayout(detail: detail)
+                      : _WideDetailLayout(detail: detail),
             ),
           );
         },
@@ -121,7 +123,41 @@ class _MobileDetailLayout extends StatelessWidget {
   }
 }
 
-/// Tablet/desktop: items on the left (the long list), summary + notes +
+/// Tablet: the header summary spans the full width on top, then the line items
+/// and the delivery notes sit side by side. Desktop keeps the taller two-column
+/// split; squeezing the status + notes into a narrow right rail at tablet width
+/// was the laptop-only assumption this replaces.
+class _TabletDetailLayout extends StatelessWidget {
+  final OrderDetailEntity detail;
+  const _TabletDetailLayout({required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HeaderCard(detail: detail),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: _ItemsCard(items: detail.items, total: detail.order.total),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: _NotesCard(notes: detail.order.notes),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Desktop: items on the left (the long list), summary + notes +
 /// status on the right, so the important admin action isn't buried below a
 /// scroll of line items.
 class _WideDetailLayout extends StatelessWidget {

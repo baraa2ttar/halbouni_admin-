@@ -34,4 +34,19 @@ class OrderModel extends OrderEntity {
       notes: json['notes'] as String?,
     );
   }
+
+  /// Copy with a different [customerEmail].
+  ///
+  /// Emails are resolved in a second query rather than through a
+  /// `profiles(email)` embed (see `OrderEmailResolver`), so the order has to be
+  /// rebuilt once the email is known.
+  OrderModel withCustomerEmail(String? email) => OrderModel(
+        id: id,
+        userId: userId,
+        total: total,
+        status: status,
+        createdAt: createdAt,
+        customerEmail: email,
+        notes: notes,
+      );
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/utils/responsive_utils.dart';
+import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../domain/entities/book_entity.dart';
 
@@ -94,17 +95,24 @@ class _BooksDataTableState extends State<BooksDataTable> {
 
     // A horizontally-scrolling 8-column DataTable with small icon buttons was
     // the "icons too small, built for a laptop" complaint in concrete form —
-    // on a phone it isn't a smaller table, it's a different layout.
-    if (ResponsiveUtils.isMobile(context)) {
-      return _MobileBooksList(
-        books: widget.books,
-        editingBookId: _editingBookId,
-        priceController: _priceController,
-        priceError: _priceError,
-        onStartPriceEdit: _startPriceEdit,
-        onSavePrice: _savePrice,
-        onCancelPriceEdit: _cancelPriceEdit,
-        onConfirmArchive: _confirmArchive,
+    // on a phone it isn't a smaller table, it's a different layout. A tablet
+    // gets cards too, but in two columns.
+    if (!ResponsiveUtils.isDesktop(context)) {
+      return ResponsiveCardList(
+        cards: widget.books
+            .map(
+              (book) => _BookCard(
+                book: book,
+                isEditingPrice: _editingBookId == book.id,
+                priceController: _priceController,
+                priceError: _priceError,
+                onStartPriceEdit: _startPriceEdit,
+                onSavePrice: _savePrice,
+                onCancelPriceEdit: _cancelPriceEdit,
+                onConfirmArchive: _confirmArchive,
+              ),
+            )
+            .toList(),
       );
     }
 
@@ -112,6 +120,11 @@ class _BooksDataTableState extends State<BooksDataTable> {
       scrollDirection: Axis.horizontal,
       child: DataTable(
         headingRowColor: WidgetStateProperty.all(AppColors.divider),
+        headingTextStyle: AppTextStyles.label.copyWith(
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+        dataRowMinHeight: 56,
         columns: const [
           DataColumn(label: Text('Cover')),
           DataColumn(label: Text('Name')),
@@ -258,9 +271,11 @@ class _BooksDataTableState extends State<BooksDataTable> {
   }
 }
 
-class _MobileBooksList extends StatelessWidget {
-  final List<BookEntity> books;
-  final String? editingBookId;
+/// One book as a card, shared by the phone (single column) and tablet (two
+/// column) presentations.
+class _BookCard extends StatelessWidget {
+  final BookEntity book;
+  final bool isEditingPrice;
   final TextEditingController priceController;
   final String? priceError;
   final void Function(BookEntity book) onStartPriceEdit;
@@ -268,9 +283,9 @@ class _MobileBooksList extends StatelessWidget {
   final VoidCallback onCancelPriceEdit;
   final Future<void> Function(BookEntity book) onConfirmArchive;
 
-  const _MobileBooksList({
-    required this.books,
-    required this.editingBookId,
+  const _BookCard({
+    required this.book,
+    required this.isEditingPrice,
     required this.priceController,
     required this.priceError,
     required this.onStartPriceEdit,
@@ -281,155 +296,142 @@ class _MobileBooksList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+    return Container(
       padding: const EdgeInsets.all(12),
-      itemCount: books.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final book = books[index];
-        final isEditingPrice = editingBookId == book.id;
-
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: book.isActive
-                ? AppColors.surface
-                : AppColors.divider.withValues(alpha: 0.4),
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(12),
+      decoration: BoxDecoration(
+        color: book.isActive
+            ? AppColors.surface
+            : AppColors.divider.withValues(alpha: 0.4),
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 48,
+              height: 68,
+              child: book.imageUrl.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: book.imageUrl,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) =>
+                          const Icon(Icons.book, size: 24),
+                    )
+                  : const Icon(Icons.book, size: 24),
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 48,
-                  height: 68,
-                  child: book.imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: book.imageUrl,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) =>
-                              const Icon(Icons.book, size: 24),
-                        )
-                      : const Icon(Icons.book, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  book.name,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      book.name,
-                      style: AppTextStyles.bodyMedium
-                          .copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(book.categoryName, style: AppTextStyles.bodySmall),
-                    const SizedBox(height: 6),
-                    if (isEditingPrice)
-                      SizedBox(
-                        width: 140,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextField(
-                              controller: priceController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              autofocus: true,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                errorText: priceError,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 8,
-                                ),
-                              ),
-                              onSubmitted: (_) => onSavePrice(book.id),
+                Text(book.categoryName, style: AppTextStyles.bodySmall),
+                const SizedBox(height: 6),
+                if (isEditingPrice)
+                  SizedBox(
+                    width: 140,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: priceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          autofocus: true,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            errorText: priceError,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
                             ),
-                            Row(
-                              children: [
-                                TextButton(
-                                  onPressed: () => onSavePrice(book.id),
-                                  child: const Text('Save'),
-                                ),
-                                TextButton(
-                                  onPressed: onCancelPriceEdit,
-                                  child: const Text('Cancel'),
-                                ),
-                              ],
+                          ),
+                          onSubmitted: (_) => onSavePrice(book.id),
+                        ),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: () => onSavePrice(book.id),
+                              child: const Text('Save'),
+                            ),
+                            TextButton(
+                              onPressed: onCancelPriceEdit,
+                              child: const Text('Cancel'),
                             ),
                           ],
                         ),
-                      )
-                    else
-                      InkWell(
-                        onTap: () => onStartPriceEdit(book),
-                        child: Text(
-                          '\$${book.price.toStringAsFixed(2)}',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Text(
-                          'Stock ${book.stockQuantity}',
-                          style: book.stockQuantity <= 5
-                              ? AppTextStyles.bodySmall
-                                  .copyWith(color: AppColors.warning)
-                              : AppTextStyles.bodySmall,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          '\u2605 ${book.rating?.toStringAsFixed(1) ?? '\u2014'}',
-                          style: AppTextStyles.bodySmall,
-                        ),
                       ],
+                    ),
+                  )
+                else
+                  InkWell(
+                    onTap: () => onStartPriceEdit(book),
+                    child: Text(
+                      '\$${book.price.toStringAsFixed(2)}',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      'Stock ${book.stockQuantity}',
+                      style: book.stockQuantity <= 5
+                          ? AppTextStyles.bodySmall
+                              .copyWith(color: AppColors.warning)
+                          : AppTextStyles.bodySmall,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '\u2605 ${book.rating?.toStringAsFixed(1) ?? '\u2014'}',
+                      style: AppTextStyles.bodySmall,
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+          // Real 48dp touch targets — this is the fix for "icons too
+          // small", not a smaller version of the same cramped row.
+          Column(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                iconSize: 22,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'Edit',
+                onPressed: () => context.push('/books/edit/${book.id}'),
               ),
-              // Real 48dp touch targets — this is the fix for "icons too
-              // small", not a smaller version of the same cramped row.
-              Column(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    iconSize: 22,
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    tooltip: 'Edit',
-                    onPressed: () => context.push('/books/edit/${book.id}'),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      book.isActive
-                          ? Icons.archive_outlined
-                          : Icons.unarchive_outlined,
-                      color:
-                          book.isActive ? AppColors.error : AppColors.primary,
-                    ),
-                    iconSize: 22,
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    tooltip: book.isActive ? 'Archive' : 'Restore',
-                    onPressed: () => onConfirmArchive(book),
-                  ),
-                ],
+              IconButton(
+                icon: Icon(
+                  book.isActive
+                      ? Icons.archive_outlined
+                      : Icons.unarchive_outlined,
+                  color: book.isActive ? AppColors.error : AppColors.primary,
+                ),
+                iconSize: 22,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: book.isActive ? 'Archive' : 'Restore',
+                onPressed: () => onConfirmArchive(book),
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

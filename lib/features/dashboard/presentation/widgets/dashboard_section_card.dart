@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
+import '../../../../core/utils/responsive_utils.dart';
 
 class DashboardSectionCard extends StatelessWidget {
   final String title;
@@ -17,6 +18,8 @@ class DashboardSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = ResponsiveUtils.isMobile(context);
+
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -24,7 +27,7 @@ class DashboardSectionCard extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isMobile ? 16 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

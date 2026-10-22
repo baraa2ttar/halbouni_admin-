@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/constant/app_text_styles.dart';
+import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../categories/domain/entities/category_entity.dart';
 import '../../domain/entities/book_entity.dart';
@@ -166,28 +167,34 @@ class _BookFormState extends State<BookForm> {
   Widget build(BuildContext context) {
     return Form(
       key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Book Details', style: AppTextStyles.heading3),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Name *'),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'Name is required' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _descriptionController,
-            decoration: const InputDecoration(labelText: 'Description'),
-            maxLines: 3,
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
+      // Fields keep a comfortable reading width on a wide desktop instead of
+      // stretching edge to edge; the responsive grid below decides how many
+      // sit on a row.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Book Details', style: AppTextStyles.heading3),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: 'Name *'),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Name is required' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(labelText: 'Description'),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            ResponsiveGrid(
+              maxColumns: 2,
+              spacing: 16,
+              children: [
+                TextFormField(
                   controller: _priceController,
                   decoration: const InputDecoration(
                     labelText: 'Price *',
@@ -197,10 +204,7 @@ class _BookFormState extends State<BookForm> {
                       const TextInputType.numberWithOptions(decimal: true),
                   validator: _validatePrice,
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: DropdownButtonFormField<String>(
+                DropdownButtonFormField<String>(
                   initialValue: _selectedCategoryId,
                   decoration: const InputDecoration(labelText: 'Category *'),
                   items: widget.categories
@@ -212,14 +216,14 @@ class _BookFormState extends State<BookForm> {
                   onChanged: (value) =>
                       setState(() => _selectedCategoryId = value),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
+              ],
+            ),
+            const SizedBox(height: 16),
+            ResponsiveGrid(
+              maxColumns: 2,
+              spacing: 16,
+              children: [
+                TextFormField(
                   controller: _stockController,
                   decoration: const InputDecoration(
                     labelText: 'Stock',
@@ -229,10 +233,7 @@ class _BookFormState extends State<BookForm> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   validator: _validateStock,
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: FormField<double>(
+                FormField<double>(
                   initialValue: _rating,
                   builder: (field) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,78 +257,72 @@ class _BookFormState extends State<BookForm> {
                   ),
                   validator: _validateRating,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _imageUrlController,
-            decoration: const InputDecoration(
-              labelText: 'Image URL',
-              helperText: 'Public URL of the cover image',
+              ],
             ),
-            keyboardType: TextInputType.url,
-          ),
-          const SizedBox(height: 16),
-          SwitchListTile(
-            title: const Text('Featured'),
-            value: _isFeatured,
-            onChanged: (value) => setState(() => _isFeatured = value),
-            contentPadding: EdgeInsets.zero,
-          ),
-          const SizedBox(height: 16),
-          Text('Book Details (optional)', style: AppTextStyles.heading3),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _authorController,
-            decoration: const InputDecoration(labelText: 'Author'),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _imageUrlController,
+              decoration: const InputDecoration(
+                labelText: 'Image URL',
+                helperText: 'Public URL of the cover image',
+              ),
+              keyboardType: TextInputType.url,
+            ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              title: const Text('Featured'),
+              value: _isFeatured,
+              onChanged: (value) => setState(() => _isFeatured = value),
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: 16),
+            Text('Book Details (optional)', style: AppTextStyles.heading3),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _authorController,
+              decoration: const InputDecoration(labelText: 'Author'),
+            ),
+            const SizedBox(height: 16),
+            ResponsiveGrid(
+              maxColumns: 2,
+              spacing: 16,
+              children: [
+                TextFormField(
                   controller: _isbnController,
                   decoration: const InputDecoration(labelText: 'ISBN'),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TextFormField(
+                TextFormField(
                   controller: _publisherController,
                   decoration: const InputDecoration(labelText: 'Publisher'),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
+              ],
+            ),
+            const SizedBox(height: 16),
+            ResponsiveGrid(
+              maxColumns: 2,
+              spacing: 16,
+              children: [
+                TextFormField(
                   controller: _pageCountController,
                   decoration: const InputDecoration(labelText: 'Page Count'),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TextFormField(
+                TextFormField(
                   controller: _previewLinkController,
                   decoration: const InputDecoration(labelText: 'Preview Link'),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
-          CustomButton(
-            label: widget.initialBook == null ? 'Add Book' : 'Save Changes',
-            width: double.infinity,
-            isLoading: widget.isLoading,
-            onPressed: widget.isLoading ? null : _submit,
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 32),
+            CustomButton(
+              label: widget.initialBook == null ? 'Add Book' : 'Save Changes',
+              width: double.infinity,
+              isLoading: widget.isLoading,
+              onPressed: widget.isLoading ? null : _submit,
+            ),
+          ],
+        ),
       ),
     );
   }

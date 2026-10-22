@@ -27,24 +27,35 @@ class RecentOrdersTable extends StatelessWidget {
 
     final dateFormat = DateFormat('MMM d, yyyy');
 
-    return DataTable(
-      headingRowColor: WidgetStateProperty.all(AppColors.divider),
-      columns: const [
-        DataColumn(label: Text('Order')),
-        DataColumn(label: Text('Total')),
-        DataColumn(label: Text('Status')),
-        DataColumn(label: Text('Date')),
-      ],
-      rows: orders.map((order) {
-        return DataRow(
-          cells: [
-            DataCell(Text(order.id.substring(0, 8))),
-            DataCell(Text('\$${order.total.toStringAsFixed(2)}')),
-            DataCell(StatusBadge(status: order.status)),
-            DataCell(Text(dateFormat.format(order.createdAt))),
-          ],
-        );
-      }).toList(),
+    // A DataTable will not shrink below its intrinsic width, so on a phone it
+    // would overflow the dashboard card. Scroll it horizontally instead of
+    // letting it break the layout.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        headingRowColor: WidgetStateProperty.all(AppColors.divider),
+        headingTextStyle: AppTextStyles.label.copyWith(
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+        dataRowMinHeight: 52,
+        columns: const [
+          DataColumn(label: Text('Order')),
+          DataColumn(label: Text('Total')),
+          DataColumn(label: Text('Status')),
+          DataColumn(label: Text('Date')),
+        ],
+        rows: orders.map((order) {
+          return DataRow(
+            cells: [
+              DataCell(Text(order.id.substring(0, 8))),
+              DataCell(Text('\$${order.total.toStringAsFixed(2)}')),
+              DataCell(StatusBadge(status: order.status)),
+              DataCell(Text(dateFormat.format(order.createdAt))),
+            ],
+          );
+        }).toList(),
+      ),
     );
   }
 }

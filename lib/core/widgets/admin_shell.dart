@@ -152,13 +152,20 @@ class _AdminShellState extends State<AdminShell> {
 
   Widget _buildTopBar({required bool compact}) {
     return Container(
-      height: 64,
+      height: compact ? 64 : 72,
       padding: EdgeInsets.symmetric(
         horizontal: ResponsiveUtils.contentPadding(context),
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        border: const Border(bottom: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -168,26 +175,43 @@ class _AdminShellState extends State<AdminShell> {
               style: compact ? AppTextStyles.heading3 : AppTextStyles.heading2,
             ),
           ),
+          const _AdminChip(),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminChip extends StatelessWidget {
+  const _AdminChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.admin_panel_settings,
-                    size: 16, color: AppColors.primary),
-                const SizedBox(width: 6),
-                Text(
-                  'Admin',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+            child: const Icon(Icons.person, size: 16, color: Colors.white),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Admin',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -219,18 +243,32 @@ class ResponsiveGrid extends StatelessWidget {
   final List<Widget> children;
   final double spacing;
 
+  /// Caps the column count below the device default.
+  ///
+  /// The dashboard KPI row wants the full 1/2/4 breakpoint split, but a form
+  /// wants at most two fields per row before stacking: pass `2` to keep the
+  /// single-column mobile behaviour while avoiding a four-column form on a
+  /// wide desktop. The effective count never exceeds
+  /// [ResponsiveUtils.gridColumns], so a phone always stacks.
+  final int? maxColumns;
+
   const ResponsiveGrid({
     super.key,
     required this.children,
     this.spacing = 16,
+    this.maxColumns,
   });
 
   @override
   Widget build(BuildContext context) {
-    final columns = ResponsiveUtils.gridColumns(context);
+    final deviceColumns = ResponsiveUtils.gridColumns(context);
+    final columns = maxColumns == null || maxColumns! >= deviceColumns
+        ? deviceColumns
+        : maxColumns!;
 
     if (columns == 1) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children
             .map((child) => Padding(
                   padding: EdgeInsets.only(bottom: spacing),
@@ -253,6 +291,66 @@ class ResponsiveGrid extends StatelessWidget {
               .toList(),
         );
       },
+    );
+  }
+}
+
+/// Lays [cards] out as a single column on a phone and a two-column grid on a
+/// tablet.
+///
+/// Desktop list screens render a `DataTable` instead and never call this. The
+/// cards are built eagerly on purpose: the previous `ListView`s they replace
+/// already used `shrinkWrap` + `NeverScrollableScrollPhysics` inside a scroll
+/// view, so every item was built anyway.
+class ResponsiveCardList extends StatelessWidget {
+  final List<Widget> cards;
+  final double spacing;
+  final EdgeInsets padding;
+
+  const ResponsiveCardList({
+    super.key,
+    required this.cards,
+    this.spacing = 12,
+    this.padding = const EdgeInsets.all(12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    final columns = ResponsiveUtils.isMobile(context) ? 1 : 2;
+
+    final rows = <Widget>[];
+    for (var i = 0; i < cards.length; i += columns) {
+      final end = i + columns > cards.length ? cards.length : i + columns;
+      final rowCards = cards.sublist(i, end);
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var j = 0; j < columns; j++) ...[
+              if (j > 0) SizedBox(width: spacing),
+              Expanded(
+                child: j < rowCards.length
+                    ? rowCards[j]
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) SizedBox(height: spacing),
+            rows[i],
+          ],
+        ],
+      ),
     );
   }
 }

@@ -7,23 +7,39 @@ import 'custom_button.dart';
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
+  final String title;
 
   const ErrorView({
     super.key,
     required this.message,
     this.onRetry,
+    this.title = 'Something went wrong',
   });
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(48),
+        padding: const EdgeInsets.all(40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                size: 34,
+                color: AppColors.error,
+              ),
+            ),
             const SizedBox(height: 16),
+            Text(title, style: AppTextStyles.heading3, textAlign: TextAlign.center),
+            const SizedBox(height: 6),
             Text(
               message,
               style: AppTextStyles.bodyMedium.copyWith(

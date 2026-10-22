@@ -62,8 +62,10 @@ class AdminSidebar extends StatelessWidget {
       child: Column(
         children: [
           _buildHeader(context),
+          const Divider(height: 1, color: Colors.white12),
           const SizedBox(height: 8),
           Expanded(child: _buildNavItems(context)),
+          const Divider(height: 1, color: Colors.white12),
           _buildFooter(context),
         ],
       ),
@@ -98,23 +100,55 @@ class AdminSidebar extends StatelessWidget {
   }
 
   Widget _buildNavItems(BuildContext context) {
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      itemCount: adminNavItems.length,
-      itemBuilder: (context, index) {
-        final item = adminNavItems[index];
-        final isActive = _isRouteActive(currentRoute, item.route);
+      children: [
+        if (!isCollapsed)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Text(
+              'MENU',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+        for (final item in adminNavItems) _buildNavItem(item),
+      ],
+    );
+  }
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Material(
-            color: isActive ? AppColors.sidebarActive : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              onTap: () => onNavigate(item.route),
-              borderRadius: BorderRadius.circular(8),
-              hoverColor: AppColors.sidebarHover,
-              child: Container(
+  Widget _buildNavItem(AdminNavItem item) {
+    final isActive = _isRouteActive(currentRoute, item.route);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: isActive ? AppColors.sidebarActive : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: () => onNavigate(item.route),
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: AppColors.sidebarHover,
+          child: Stack(
+            children: [
+              if (isActive && !isCollapsed)
+                Positioned(
+                  left: 0,
+                  top: 10,
+                  bottom: 10,
+                  child: Container(
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              Container(
                 height: 48,
                 padding: EdgeInsets.symmetric(
                   horizontal: isCollapsed ? 0 : 16,
@@ -157,10 +191,10 @@ class AdminSidebar extends StatelessWidget {
                         ],
                       ),
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -174,6 +208,7 @@ class AdminSidebar extends StatelessWidget {
               tooltip: 'Logout',
             )
           : ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               leading: const Icon(Icons.logout, color: AppColors.textMuted),
               title: Text(
                 'Logout',
@@ -183,7 +218,7 @@ class AdminSidebar extends StatelessWidget {
               ),
               onTap: () => onNavigate(AppRouter.kLogin),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
               hoverColor: AppColors.sidebarHover,
             ),

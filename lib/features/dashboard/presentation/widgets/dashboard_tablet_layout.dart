@@ -20,7 +20,7 @@ class DashboardTabletLayout extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Overview', style: AppTextStyles.bodyLarge),
+        Text('OVERVIEW', style: AppTextStyles.overline),
         const SizedBox(height: 16),
         KpiCardsSection(section: stats.kpis, onRetry: onRetry),
         const SizedBox(height: 24),
