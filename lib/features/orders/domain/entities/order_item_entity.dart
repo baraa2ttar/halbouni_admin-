@@ -9,9 +9,8 @@ class OrderItemEntity extends Equatable {
   /// Unit price captured at purchase time.
   final double price;
 
-  /// Joined from `products` so the detail view can show what was actually
-  /// ordered. `order_items` only stores the product id, and the product may
-  /// since have been renamed or archived.
+  /// Snapshot from `order_items.product_name`, with the joined product name as
+  /// a fallback for old rows written before the snapshot column existed.
   final String? productName;
   final String? imageUrl;
 

@@ -32,7 +32,7 @@ class AdminBooksCubit extends Cubit<AdminBooksState> {
     required this.setBookActiveUseCase,
   }) : super(AdminBooksInitial());
 
-  BookQuery _query = const BookQuery();
+  BookQuery _query = const BookQuery(includeArchived: true);
 
   /// The last page that loaded successfully, so a failed mutation can restore
   /// the list it was triggered from.

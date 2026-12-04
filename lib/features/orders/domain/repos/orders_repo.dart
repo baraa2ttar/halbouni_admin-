@@ -6,30 +6,6 @@ import '../../../../core/errors/failure.dart';
 import '../entities/order_detail_entity.dart';
 import '../entities/order_entity.dart';
 
-/// Statuses the `update_order_status` RPC will accept as a *target*.
-///
-/// The RPC enforces the transition graph server-side (`pending -> paid`,
-/// `pending -> cancelled`, `paid -> refunded`) and raises a Postgres exception
-/// for anything else. This map only drives the UI so that admins are not
-/// offered a transition that is guaranteed to be rejected — the RPC's error is
-/// still surfaced verbatim if one slips through.
-class OrderStatusTransitions {
-  const OrderStatusTransitions._();
-
-  static const all = <String>['pending', 'paid', 'cancelled', 'refunded'];
-
-  static const Map<String, List<String>> allowed = {
-    'pending': ['paid', 'cancelled'],
-    'paid': ['refunded'],
-    'cancelled': [],
-    'refunded': [],
-  };
-
-  static List<String> forCurrent(String status) => allowed[status] ?? const [];
-
-  static bool isTerminal(String status) => forCurrent(status).isEmpty;
-}
-
 class OrderFilters extends Equatable {
   final String? status;
   final DateTime? startDate;
@@ -80,15 +56,20 @@ abstract class OrdersRepo {
     OrderFilters filters,
   );
 
-  /// Loads one order with its line items and the customer's email.
+  /// Loads one order with its line items and the customer's email when the
+  /// account still exists.
   Future<Either<Failure, OrderDetailEntity>> fetchOrderDetail(String id);
+
+  /// Returns the statuses the server will accept as a target from
+  /// [currentStatus]. The app never hardcodes this graph.
+  Future<Either<Failure, List<String>>> fetchAllowedTransitions(
+    String currentStatus,
+  );
 
   /// Moves an order to [status] through the `update_order_status` RPC.
   ///
   /// `orders.status` can no longer be written directly — RLS blocks the update
   /// and the RPC owns the transition rules and the stock/ledger side effects.
-  /// A rejected transition comes back as a left() carrying the exception text
-  /// raised by Postgres.
   Future<Either<Failure, void>> updateOrderStatus(String id, String status);
 
   Future<Either<Failure, String>> exportOrdersCsv(List<OrderEntity> orders);

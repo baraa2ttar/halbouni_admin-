@@ -2,57 +2,51 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
-import '../../domain/repos/orders_repo.dart';
+import '../../domain/order_status.dart';
 
 class StatusBadge extends StatelessWidget {
   final String status;
+  final List<String> allowedTransitions;
   final void Function(String newStatus)? onStatusChanged;
   final bool isUpdating;
-
-  static const statuses = OrderStatusTransitions.all;
 
   const StatusBadge({
     super.key,
     required this.status,
+    this.allowedTransitions = const [],
     this.onStatusChanged,
     this.isUpdating = false,
   });
 
   Color get _color => switch (status) {
-        'paid' => AppColors.success,
         'pending' => AppColors.warning,
+        'confirmed' => AppColors.info,
+        'out_for_delivery' => AppColors.primary,
+        'delivered' => AppColors.success,
         'cancelled' => AppColors.error,
-        'refunded' => AppColors.info,
         _ => AppColors.textMuted,
       };
 
   @override
   Widget build(BuildContext context) {
-    if (onStatusChanged == null) {
-      return _buildChip();
-    }
-
-    // Only offer transitions the `update_order_status` RPC accepts. The menu is
-    // a convenience, not the guard — the server still rejects anything else and
-    // that rejection is surfaced to the user.
-    final options = OrderStatusTransitions.forCurrent(status);
-
-    if (options.isEmpty) {
+    if (onStatusChanged == null || allowedTransitions.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: _buildChip(),
       );
     }
 
+    // The menu only offers targets returned by allowed_order_transitions. The
+    // server remains the authority and still rejects anything else.
     return PopupMenuButton<String>(
       enabled: !isUpdating,
       tooltip: isUpdating ? 'Updating...' : 'Change status',
       onSelected: onStatusChanged,
-      itemBuilder: (context) => options
+      itemBuilder: (context) => allowedTransitions
           .map(
-            (s) => PopupMenuItem(
-              value: s,
-              child: Text(s[0].toUpperCase() + s.substring(1)),
+            (target) => PopupMenuItem(
+              value: target,
+              child: Text(orderStatusLabel(target)),
             ),
           )
           .toList(),
@@ -79,7 +73,7 @@ class StatusBadge extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           Text(
-            status[0].toUpperCase() + status.substring(1),
+            orderStatusLabel(status),
             style: AppTextStyles.bodySmall.copyWith(
               color: _color,
               fontWeight: FontWeight.w600,

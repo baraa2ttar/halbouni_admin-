@@ -75,6 +75,19 @@ class _EditBookViewState extends State<EditBookView> {
 
                 return BlocBuilder<CategoriesCubit, CategoriesState>(
                   builder: (context, categoriesState) {
+                    if (categoriesState is CategoriesLoading) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (categoriesState is CategoriesFailure) {
+                      return ErrorView(
+                        message: categoriesState.message,
+                        onRetry: () => context
+                            .read<CategoriesCubit>()
+                            .fetchCategories(),
+                      );
+                    }
+
                     final categories = categoriesState is CategoriesLoaded
                         ? categoriesState.categories
                         : <CategoryEntity>[];

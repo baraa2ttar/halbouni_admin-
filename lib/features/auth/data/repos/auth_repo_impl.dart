@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/errors/friendly_error.dart';
 import '../../domain/entities/admin_user_entity.dart';
 import '../../domain/repos/auth_repo.dart';
 
@@ -53,9 +54,9 @@ class AuthRepoImpl implements AuthRepo {
         email: user.email ?? email,
       ));
     } on AuthException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -65,9 +66,9 @@ class AuthRepoImpl implements AuthRepo {
       await _supabase.auth.signOut();
       return right(null);
     } on AuthException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 

@@ -5,20 +5,36 @@ import 'package:intl/intl.dart';
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../domain/entities/order_entity.dart';
 import 'status_badge.dart';
+import 'status_change_confirm.dart';
 
 class OrdersDataTable extends StatelessWidget {
   final List<OrderEntity> orders;
+  final Map<String, List<String>> transitionsByStatus;
+  final bool isUpdating;
   final void Function(String orderId, String status) onStatusChanged;
 
   const OrdersDataTable({
     super.key,
     required this.orders,
+    required this.transitionsByStatus,
     required this.onStatusChanged,
+    this.isUpdating = false,
   });
+
+  Future<void> _requestChange(
+    BuildContext context,
+    OrderEntity order,
+    String status,
+  ) async {
+    if (await confirmOrderStatusChange(context, status)) {
+      onStatusChanged(order.id, status);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +56,10 @@ class OrdersDataTable extends StatelessWidget {
             .map(
               (order) => _OrderCard(
                 order: order,
-                onStatusChanged: onStatusChanged,
+                allowedTransitions: transitionsByStatus[order.status] ?? const [],
+                isUpdating: isUpdating,
+                onStatusChanged: (status) =>
+                    _requestChange(context, order, status),
               ),
             )
             .toList(),
@@ -61,33 +80,44 @@ class OrdersDataTable extends StatelessWidget {
         dataRowMinHeight: 56,
         columns: const [
           DataColumn(label: Text('Order')),
+          DataColumn(label: Text('Date')),
           DataColumn(label: Text('Customer')),
+          DataColumn(label: Text('Phone')),
+          DataColumn(label: Text('Area')),
           DataColumn(label: Text('Total')),
           DataColumn(label: Text('Status')),
-          DataColumn(label: Text('Date')),
           DataColumn(label: Text('')),
         ],
         rows: orders.map((order) {
           return DataRow(
             // Makes the whole row tappable (ripple + hover) without adding a
-            // checkbox column — this is the only way to reach the order
-            // detail screen (and the notes on it) from here.
+            // checkbox column.
             onSelectChanged: (_) =>
                 context.push(AppRouter.orderDetailPath(order.id)),
             cells: [
               DataCell(
-                Text(order.id.substring(0, 8), style: AppTextStyles.bodySmall),
+                Text(order.reference, style: AppTextStyles.bodySmall),
+              ),
+              DataCell(
+                Text(
+                  dateFormat.format(order.createdAt.toLocal()),
+                  style: AppTextStyles.bodySmall,
+                ),
               ),
               DataCell(_CustomerCell(order: order)),
-              DataCell(Text('\$${order.total.toStringAsFixed(2)}')),
+              DataCell(Text(order.customerPhone ?? '\u2014')),
+              DataCell(Text(order.deliveryArea ?? '\u2014')),
+              DataCell(Text(formatSyp(order.total))),
               DataCell(
                 StatusBadge(
                   status: order.status,
+                  allowedTransitions:
+                      transitionsByStatus[order.status] ?? const [],
+                  isUpdating: isUpdating,
                   onStatusChanged: (status) =>
-                      onStatusChanged(order.id, status),
+                      _requestChange(context, order, status),
                 ),
               ),
-              DataCell(Text(dateFormat.format(order.createdAt.toLocal()))),
               DataCell(
                 const Icon(
                   Icons.chevron_right,
@@ -107,9 +137,16 @@ class OrdersDataTable extends StatelessWidget {
 /// column) presentations.
 class _OrderCard extends StatelessWidget {
   final OrderEntity order;
-  final void Function(String orderId, String status) onStatusChanged;
+  final List<String> allowedTransitions;
+  final bool isUpdating;
+  final void Function(String status) onStatusChanged;
 
-  const _OrderCard({required this.order, required this.onStatusChanged});
+  const _OrderCard({
+    required this.order,
+    required this.allowedTransitions,
+    required this.isUpdating,
+    required this.onStatusChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -132,9 +169,7 @@ class _OrderCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    order.customerEmail ??
-                        order.userId?.substring(0, 8) ??
-                        'Order #${order.id.substring(0, 8)}',
+                    order.displayCustomerName,
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -153,12 +188,24 @@ class _OrderCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text('Order #${order.id.substring(0, 8)}',
-                style: AppTextStyles.bodySmall),
+            Text(
+              'Order ${order.reference}',
+              style: AppTextStyles.bodySmall,
+            ),
             const SizedBox(height: 2),
             Text(
               dateFormat.format(order.createdAt.toLocal()),
               style: AppTextStyles.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            _ContactLine(
+              icon: Icons.phone_outlined,
+              value: order.customerPhone ?? 'No phone',
+            ),
+            const SizedBox(height: 2),
+            _ContactLine(
+              icon: Icons.location_on_outlined,
+              value: order.deliveryArea ?? 'No delivery area',
             ),
             const SizedBox(height: 10),
             Row(
@@ -166,11 +213,12 @@ class _OrderCard extends StatelessWidget {
               children: [
                 StatusBadge(
                   status: order.status,
-                  onStatusChanged: (status) =>
-                      onStatusChanged(order.id, status),
+                  allowedTransitions: allowedTransitions,
+                  isUpdating: isUpdating,
+                  onStatusChanged: onStatusChanged,
                 ),
                 Text(
-                  '\$${order.total.toStringAsFixed(2)}',
+                  formatSyp(order.total),
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -184,9 +232,30 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-/// Customer email when available (the admin-read policy on `profiles` makes
-/// this possible), with a note indicator so an order with delivery notes is
-/// visible from the list, not just once you open it.
+class _ContactLine extends StatelessWidget {
+  final IconData icon;
+  final String value;
+
+  const _ContactLine({required this.icon, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: AppColors.textMuted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            value,
+            style: AppTextStyles.bodySmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CustomerCell extends StatelessWidget {
   final OrderEntity order;
   const _CustomerCell({required this.order});
@@ -198,7 +267,7 @@ class _CustomerCell extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          order.customerEmail ?? order.userId?.substring(0, 8) ?? '\u2014',
+          order.displayCustomerName,
           style: AppTextStyles.bodySmall,
         ),
         if (hasNotes) ...[

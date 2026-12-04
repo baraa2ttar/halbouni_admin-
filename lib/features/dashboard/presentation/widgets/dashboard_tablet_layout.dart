@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constant/app_text_styles.dart';
 import '../../domain/entities/dashboard_stats.dart';
+import 'dashboard_header.dart';
 import 'dashboard_section_card.dart';
 import 'dashboard_sections.dart';
 
@@ -20,7 +20,7 @@ class DashboardTabletLayout extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('OVERVIEW', style: AppTextStyles.overline),
+        DashboardHeader(onRefresh: onRetry),
         const SizedBox(height: 16),
         KpiCardsSection(section: stats.kpis, onRetry: onRetry),
         const SizedBox(height: 24),
@@ -30,7 +30,7 @@ class DashboardTabletLayout extends StatelessWidget {
             Expanded(
               flex: 3,
               child: DashboardSectionCard(
-                title: 'Revenue (Last 7 Days)',
+                title: 'Revenue (delivered orders)',
                 child: RevenueSection(
                   section: stats.revenue,
                   height: 220,

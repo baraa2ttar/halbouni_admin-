@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/services/setup_service_locator.dart';
+import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -82,7 +83,11 @@ class _CategoriesViewBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<CategoriesCubit>();
+    final isDesktop = ResponsiveUtils.isDesktop(context);
+
     return AdminPageContent(
+      onRefresh: () => cubit.fetchCategories(),
       child: BlocConsumer<CategoriesCubit, CategoriesState>(
         listener: (context, state) {
           if (state is CategoriesFailure) {
@@ -110,6 +115,17 @@ class _CategoriesViewBody extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (isDesktop) ...[
+                      CustomButton(
+                        label: 'Refresh',
+                        icon: Icons.refresh,
+                        isOutlined: true,
+                        onPressed: state is CategoriesLoading
+                            ? null
+                            : () => cubit.fetchCategories(),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     CustomButton(
                       label: 'Add Category',
                       icon: Icons.add,
@@ -129,8 +145,7 @@ class _CategoriesViewBody extends StatelessWidget {
                     child: switch (state) {
                       CategoriesFailure() => ErrorView(
                           message: state.message,
-                          onRetry: () =>
-                              context.read<CategoriesCubit>().fetchCategories(),
+                          onRetry: () => cubit.fetchCategories(),
                         ),
                       CategoriesLoaded() when state.categories.isEmpty =>
                         const EmptyState(
@@ -144,9 +159,8 @@ class _CategoriesViewBody extends StatelessWidget {
                             id: category.id,
                             initialName: category.name,
                           ),
-                          onDelete: (category) => context
-                              .read<CategoriesCubit>()
-                              .deleteCategory(category.id),
+                          onDelete: (category) =>
+                              cubit.deleteCategory(category.id),
                         ),
                       _ => const SizedBox(height: 200),
                     },

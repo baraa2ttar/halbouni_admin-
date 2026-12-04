@@ -38,6 +38,11 @@ const List<AdminNavItem> adminNavItems = [
     icon: Icons.receipt_long_outlined,
     route: '/orders',
   ),
+  AdminNavItem(
+    label: 'Settings',
+    icon: Icons.settings_outlined,
+    route: '/settings',
+  ),
 ];
 
 class AdminSidebar extends StatelessWidget {

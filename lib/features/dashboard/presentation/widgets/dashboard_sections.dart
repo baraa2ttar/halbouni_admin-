@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../../orders/domain/entities/order_entity.dart';
 import '../../domain/entities/async_section.dart';
@@ -44,8 +45,8 @@ class KpiCardsSection extends StatelessWidget {
             color: AppColors.primary,
           ),
           StatCard(
-            title: 'Total Revenue',
-            value: '\$${data.totalRevenue.toStringAsFixed(2)}',
+            title: 'Revenue (delivered orders)',
+            value: formatSyp(data.totalRevenue),
             icon: Icons.attach_money,
             color: AppColors.success,
           ),

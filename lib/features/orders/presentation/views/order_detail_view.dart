@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/services/setup_service_locator.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_overlay.dart';
@@ -12,10 +14,8 @@ import '../../domain/entities/order_detail_entity.dart';
 import '../../domain/entities/order_item_entity.dart';
 import '../manager/order_detail_cubit/order_detail_cubit.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/status_change_confirm.dart';
 
-/// Order detail screen. Was previously built (cubit/model/use case) but never
-/// given a view, a route, or a way to be reached from the orders list — this
-/// is the first time it's actually shown on screen.
 class OrderDetailView extends StatelessWidget {
   final String orderId;
 
@@ -44,106 +44,120 @@ class _OrderDetailViewBody extends StatelessWidget {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 1,
-        title: Text(
-          'Order #${orderId.substring(0, 8)}',
-          style: AppTextStyles.heading3,
-        ),
+        title: Text(_shortReference(orderId), style: AppTextStyles.heading3),
       ),
       body: BlocConsumer<OrderDetailCubit, OrderDetailState>(
         listener: (context, state) {
-          if (state is OrderDetailActionFailure) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
+          if (state is! OrderDetailLoaded) return;
+          final message = state.feedbackMessage;
+          if (message == null) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor:
+                  state.feedbackIsError ? AppColors.error : AppColors.success,
+            ),
+          );
         },
         builder: (context, state) {
-          final detail = switch (state) {
-            OrderDetailLoaded(:final detail) => detail,
-            OrderDetailActionFailure(:final detail) => detail,
-            _ => null,
-          };
-          final isUpdating =
-              state is OrderDetailLoaded && state.isUpdating;
-
           if (state is OrderDetailFailure) {
             return ErrorView(
               message: state.message,
-              onRetry: () =>
-                  context.read<OrderDetailCubit>().fetch(orderId),
+              onRetry: () => context.read<OrderDetailCubit>().fetch(orderId),
             );
           }
 
-          if (detail == null) {
+          if (state is! OrderDetailLoaded) {
             return const Center(child: CircularProgressIndicator());
           }
 
+          final detail = state.detail;
           return LoadingOverlay(
-            isLoading: isUpdating,
+            isLoading: state.isUpdating,
             child: SingleChildScrollView(
               padding: EdgeInsets.all(
                 ResponsiveUtils.contentPadding(context),
               ),
               child: ResponsiveUtils.isMobile(context)
-                  ? _MobileDetailLayout(detail: detail)
+                  ? _MobileDetailLayout(
+                      detail: detail,
+                      allowedTransitions: state.allowedTransitions,
+                    )
                   : ResponsiveUtils.isTablet(context)
-                      ? _TabletDetailLayout(detail: detail)
-                      : _WideDetailLayout(detail: detail),
+                      ? _TabletDetailLayout(
+                          detail: detail,
+                          allowedTransitions: state.allowedTransitions,
+                        )
+                      : _WideDetailLayout(
+                          detail: detail,
+                          allowedTransitions: state.allowedTransitions,
+                        ),
             ),
           );
         },
       ),
     );
   }
+
+  String _shortReference(String id) {
+    if (id.isEmpty) return 'Order details';
+    final short = id.length <= 8 ? id : id.substring(0, 8);
+    return 'Order ${short.toUpperCase()}';
+  }
 }
 
 // --- Layouts -----------------------------------------------------------
 
-/// Mobile: one column, notes and status right under the header where they
-/// can't be missed — this is specifically what was reported missing.
 class _MobileDetailLayout extends StatelessWidget {
   final OrderDetailEntity detail;
-  const _MobileDetailLayout({required this.detail});
+  final List<String> allowedTransitions;
+  const _MobileDetailLayout({
+    required this.detail,
+    required this.allowedTransitions,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HeaderCard(detail: detail),
+        _HeaderCard(
+          detail: detail,
+          allowedTransitions: allowedTransitions,
+        ),
         const SizedBox(height: 16),
         _NotesCard(notes: detail.order.notes),
         const SizedBox(height: 16),
-        _ItemsCard(items: detail.items, total: detail.order.total),
+        _ItemsCard(detail: detail),
       ],
     );
   }
 }
 
-/// Tablet: the header summary spans the full width on top, then the line items
-/// and the delivery notes sit side by side. Desktop keeps the taller two-column
-/// split; squeezing the status + notes into a narrow right rail at tablet width
-/// was the laptop-only assumption this replaces.
 class _TabletDetailLayout extends StatelessWidget {
   final OrderDetailEntity detail;
-  const _TabletDetailLayout({required this.detail});
+  final List<String> allowedTransitions;
+  const _TabletDetailLayout({
+    required this.detail,
+    required this.allowedTransitions,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HeaderCard(detail: detail),
+        _HeaderCard(
+          detail: detail,
+          allowedTransitions: allowedTransitions,
+        ),
         const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               flex: 3,
-              child: _ItemsCard(items: detail.items, total: detail.order.total),
+              child: _ItemsCard(detail: detail),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -157,12 +171,13 @@ class _TabletDetailLayout extends StatelessWidget {
   }
 }
 
-/// Desktop: items on the left (the long list), summary + notes +
-/// status on the right, so the important admin action isn't buried below a
-/// scroll of line items.
 class _WideDetailLayout extends StatelessWidget {
   final OrderDetailEntity detail;
-  const _WideDetailLayout({required this.detail});
+  final List<String> allowedTransitions;
+  const _WideDetailLayout({
+    required this.detail,
+    required this.allowedTransitions,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -171,14 +186,17 @@ class _WideDetailLayout extends StatelessWidget {
       children: [
         Expanded(
           flex: 2,
-          child: _ItemsCard(items: detail.items, total: detail.order.total),
+          child: _ItemsCard(detail: detail),
         ),
         const SizedBox(width: 24),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _HeaderCard(detail: detail),
+              _HeaderCard(
+                detail: detail,
+                allowedTransitions: allowedTransitions,
+              ),
               const SizedBox(height: 16),
               _NotesCard(notes: detail.order.notes),
             ],
@@ -212,7 +230,18 @@ class _Card extends StatelessWidget {
 
 class _HeaderCard extends StatelessWidget {
   final OrderDetailEntity detail;
-  const _HeaderCard({required this.detail});
+  final List<String> allowedTransitions;
+  const _HeaderCard({
+    required this.detail,
+    required this.allowedTransitions,
+  });
+
+  Future<void> _changeStatus(BuildContext context, String status) async {
+    if (await confirmOrderStatusChange(context, status)) {
+      if (!context.mounted) return;
+      context.read<OrderDetailCubit>().updateStatus(status);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -229,8 +258,8 @@ class _HeaderCard extends StatelessWidget {
               Text('Order status', style: AppTextStyles.label),
               StatusBadge(
                 status: order.status,
-                onStatusChanged: (status) =>
-                    context.read<OrderDetailCubit>().updateStatus(status),
+                allowedTransitions: allowedTransitions,
+                onStatusChanged: (status) => _changeStatus(context, status),
               ),
             ],
           ),
@@ -240,8 +269,32 @@ class _HeaderCard extends StatelessWidget {
           _InfoRow(
             icon: Icons.person_outline,
             label: 'Customer',
-            value: order.customerEmail ?? order.userId ?? 'Unknown',
+            value: order.displayCustomerName,
           ),
+          const SizedBox(height: 12),
+          if (order.customerPhone != null) ...[
+            _PhoneRow(phone: order.customerPhone!),
+            const SizedBox(height: 12),
+          ],
+          _InfoRow(
+            icon: Icons.location_on_outlined,
+            label: 'Area',
+            value: order.deliveryArea ?? 'Not provided',
+          ),
+          const SizedBox(height: 12),
+          _InfoRow(
+            icon: Icons.home_outlined,
+            label: 'Address',
+            value: order.deliveryAddress ?? 'Not provided',
+          ),
+          if (order.hasCustomerEmail) ...[
+            const SizedBox(height: 12),
+            _InfoRow(
+              icon: Icons.email_outlined,
+              label: 'Email',
+              value: order.customerEmail!,
+            ),
+          ],
           const SizedBox(height: 12),
           _InfoRow(
             icon: Icons.calendar_today_outlined,
@@ -261,6 +314,53 @@ class _HeaderCard extends StatelessWidget {
   }
 }
 
+class _PhoneRow extends StatelessWidget {
+  final String phone;
+  const _PhoneRow({required this.phone});
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: phone));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Phone number copied.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.phone_outlined, size: 18, color: AppColors.textMuted),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 80,
+          child: Text('Phone', style: AppTextStyles.bodySmall),
+        ),
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(phone, style: AppTextStyles.bodyMedium),
+              TextButton.icon(
+                onPressed: () => _copy(context),
+                icon: const Icon(Icons.copy, size: 15),
+                label: const Text('Copy phone'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -276,11 +376,6 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final valueWidget = Text(
-      value,
-      style: AppTextStyles.bodyMedium,
-    );
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -293,15 +388,13 @@ class _InfoRow extends StatelessWidget {
         Expanded(
           child: selectable
               ? SelectableText(value, style: AppTextStyles.bodyMedium)
-              : valueWidget,
+              : Text(value, style: AppTextStyles.bodyMedium),
         ),
       ],
     );
   }
 }
 
-/// This card is the whole point of this screen: delivery notes were being
-/// fetched this whole time but never shown anywhere in the admin app.
 class _NotesCard extends StatelessWidget {
   final String? notes;
   const _NotesCard({required this.notes});
@@ -340,35 +433,63 @@ class _NotesCard extends StatelessWidget {
 }
 
 class _ItemsCard extends StatelessWidget {
-  final List<OrderItemEntity> items;
-  final double total;
-
-  const _ItemsCard({required this.items, required this.total});
+  final OrderDetailEntity detail;
+  const _ItemsCard({required this.detail});
 
   @override
   Widget build(BuildContext context) {
+    final order = detail.order;
+
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Items', style: AppTextStyles.label),
           const SizedBox(height: 12),
-          ...items.map((item) => _ItemRow(item: item)),
+          ...detail.items.map((item) => _ItemRow(item: item)),
           const SizedBox(height: 12),
           const Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Total', style: AppTextStyles.heading3),
-              Text(
-                '\$${total.toStringAsFixed(2)}',
-                style: AppTextStyles.heading3,
-              ),
-            ],
+          _AmountRow(label: 'Subtotal', value: formatSyp(order.itemsTotal)),
+          const SizedBox(height: 8),
+          _AmountRow(
+            label: 'Delivery fee',
+            value: formatSyp(order.deliveryFee),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppColors.divider),
+          const SizedBox(height: 12),
+          _AmountRow(
+            label: 'Total',
+            value: formatSyp(order.total),
+            emphasize: true,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AmountRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool emphasize;
+
+  const _AmountRow({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = emphasize ? AppTextStyles.heading3 : AppTextStyles.bodyMedium;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: style),
+        Text(value, style: style),
+      ],
     );
   }
 }
@@ -412,20 +533,18 @@ class _ItemRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  // Product may since have been renamed or archived; the
-                  // name at purchase time isn't stored, only the current one.
                   item.productName ?? 'Product no longer available',
                   style: AppTextStyles.bodyMedium,
                 ),
                 Text(
-                  'Qty ${item.quantity} \u00d7 \$${item.price.toStringAsFixed(2)}',
+                  'Qty ${item.quantity} \u00d7 ${formatSyp(item.price)}',
                   style: AppTextStyles.bodySmall,
                 ),
               ],
             ),
           ),
           Text(
-            '\$${item.lineTotal.toStringAsFixed(2)}',
+            formatSyp(item.lineTotal),
             style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w600,
             ),

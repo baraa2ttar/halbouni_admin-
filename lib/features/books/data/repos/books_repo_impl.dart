@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/entities/paged_result.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/errors/friendly_error.dart';
 import '../../domain/entities/book_entity.dart';
 import '../../domain/repos/books_repo.dart';
 import '../models/book_model.dart';
@@ -59,9 +60,9 @@ class BooksRepoImpl implements BooksRepo {
         ),
       );
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -75,9 +76,9 @@ class BooksRepoImpl implements BooksRepo {
           .single();
       return right(BookModel.fromJson(data));
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -91,7 +92,6 @@ class BooksRepoImpl implements BooksRepo {
         'image_url': book.imageUrl,
         'category_id': book.categoryId,
         'is_featured': book.isFeatured,
-        'rating': book.rating ?? 0,
         'stock_quantity': book.stockQuantity,
         'is_active': book.isActive,
       }).select('id').single();
@@ -115,9 +115,9 @@ class BooksRepoImpl implements BooksRepo {
 
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -137,7 +137,6 @@ class BooksRepoImpl implements BooksRepo {
         'image_url',
         'category_id',
         'is_featured',
-        'rating',
         'stock_quantity',
       };
 
@@ -174,9 +173,9 @@ class BooksRepoImpl implements BooksRepo {
 
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -186,9 +185,9 @@ class BooksRepoImpl implements BooksRepo {
       await _supabase.from('products').update({'is_active': isActive}).eq('id', id);
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 }
