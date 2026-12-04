@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
@@ -42,7 +44,7 @@ class _BooksDataTableState extends State<BooksDataTable> {
     setState(() {
       _editingBookId = book.id;
       _priceError = null;
-      _priceController.text = book.price.toStringAsFixed(2);
+      _priceController.text = book.price.round().toString();
     });
   }
 
@@ -54,9 +56,9 @@ class _BooksDataTableState extends State<BooksDataTable> {
   }
 
   void _savePrice(String bookId) {
-    final price = double.tryParse(_priceController.text.trim());
-    if (price == null || !price.isFinite) {
-      setState(() => _priceError = 'Enter a number');
+    final price = int.tryParse(_priceController.text.trim());
+    if (price == null) {
+      setState(() => _priceError = 'Enter a whole number');
       return;
     }
     if (price <= 0) {
@@ -64,7 +66,7 @@ class _BooksDataTableState extends State<BooksDataTable> {
       return;
     }
     _cancelPriceEdit();
-    widget.onPriceUpdate(bookId, price);
+    widget.onPriceUpdate(bookId, price.toDouble());
   }
 
   Future<void> _confirmArchive(BookEntity book) async {
@@ -173,9 +175,10 @@ class _BooksDataTableState extends State<BooksDataTable> {
                           children: [
                             TextField(
                               controller: _priceController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
                               autofocus: true,
                               decoration: InputDecoration(
                                 isDense: true,
@@ -206,7 +209,7 @@ class _BooksDataTableState extends State<BooksDataTable> {
                     : InkWell(
                         onTap: () => _startPriceEdit(book),
                         child: Text(
-                          '\$${book.price.toStringAsFixed(2)}',
+                          formatSyp(book.price),
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: AppColors.primary,
                             decoration: TextDecoration.underline,
@@ -345,9 +348,10 @@ class _BookCard extends StatelessWidget {
                       children: [
                         TextField(
                           controller: priceController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
                           autofocus: true,
                           decoration: InputDecoration(
                             isDense: true,
@@ -378,7 +382,7 @@ class _BookCard extends StatelessWidget {
                   InkWell(
                     onTap: () => onStartPriceEdit(book),
                     child: Text(
-                      '\$${book.price.toStringAsFixed(2)}',
+                      formatSyp(book.price),
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.primary,
                         decoration: TextDecoration.underline,

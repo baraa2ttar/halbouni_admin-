@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/errors/friendly_error.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/repos/categories_repo.dart';
 import '../models/category_model.dart';
@@ -24,9 +25,9 @@ class CategoriesRepoImpl implements CategoriesRepo {
           .toList();
       return right(categories);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -36,9 +37,9 @@ class CategoriesRepoImpl implements CategoriesRepo {
       await _supabase.from('categories').insert({'name': name});
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -48,9 +49,9 @@ class CategoriesRepoImpl implements CategoriesRepo {
       await _supabase.from('categories').update({'name': name}).eq('id', id);
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -60,9 +61,9 @@ class CategoriesRepoImpl implements CategoriesRepo {
       await _supabase.from('categories').delete().eq('id', id);
       return right(null);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 
@@ -75,9 +76,9 @@ class CategoriesRepoImpl implements CategoriesRepo {
           .eq('category_id', categoryId);
       return right((data as List).length);
     } on PostgrestException catch (e) {
-      return left(ServerFailure(e.message));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(ServerFailure(FriendlyErrors.from(e)));
     }
   }
 }

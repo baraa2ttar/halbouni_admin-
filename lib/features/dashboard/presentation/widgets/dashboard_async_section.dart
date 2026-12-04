@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constant/app_colors.dart';
-import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/error_view.dart';
 import '../../domain/entities/async_section.dart';
 
 class DashboardAsyncSection<T> extends StatelessWidget {
@@ -52,34 +51,10 @@ class _SectionError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.cloud_off_outlined, color: AppColors.error, size: 28),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
-            textAlign: TextAlign.center,
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Retry'),
-            ),
-          ],
-        ],
-      ),
+    return ErrorView(
+      title: 'Could not load this section',
+      message: message,
+      onRetry: onRetry,
     );
   }
 }

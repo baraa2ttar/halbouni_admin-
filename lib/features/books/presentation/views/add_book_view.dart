@@ -6,6 +6,7 @@ import '../../../../core/constant/app_colors.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/setup_service_locator.dart';
 import '../../../../core/widgets/admin_shell.dart';
+import '../../../../core/widgets/error_view.dart';
 import '../../../categories/domain/entities/category_entity.dart';
 import '../../../categories/presentation/manager/categories_cubit/categories_cubit.dart';
 import '../manager/books_cubit/admin_books_cubit.dart';
@@ -53,6 +54,15 @@ class AddBookView extends StatelessWidget {
 
                     if (categoriesState is CategoriesLoading) {
                       return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (categoriesState is CategoriesFailure) {
+                      return ErrorView(
+                        message: categoriesState.message,
+                        onRetry: () => context
+                            .read<CategoriesCubit>()
+                            .fetchCategories(),
+                      );
                     }
 
                     return BookForm(

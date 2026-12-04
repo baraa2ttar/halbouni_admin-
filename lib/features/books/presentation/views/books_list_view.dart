@@ -6,6 +6,7 @@ import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/setup_service_locator.dart';
+import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -33,7 +34,11 @@ class _BooksListViewBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<AdminBooksCubit>();
+    final isDesktop = ResponsiveUtils.isDesktop(context);
+
     return AdminPageContent(
+      onRefresh: () => cubit.fetchBooks(),
       child: BlocConsumer<AdminBooksCubit, AdminBooksState>(
         listenWhen: (previous, current) =>
             current is AdminBooksFailure || current is AdminBooksActionFailure,
@@ -52,7 +57,6 @@ class _BooksListViewBody extends StatelessWidget {
           );
         },
         builder: (context, state) {
-          final cubit = context.read<AdminBooksCubit>();
           // A rejected mutation keeps the previous page so the table survives.
           final page = switch (state) {
             AdminBooksLoaded(:final page) => page,
@@ -80,6 +84,17 @@ class _BooksListViewBody extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (isDesktop) ...[
+                      CustomButton(
+                        label: 'Refresh',
+                        icon: Icons.refresh,
+                        isOutlined: true,
+                        onPressed: state is AdminBooksLoading
+                            ? null
+                            : () => cubit.fetchBooks(),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     CustomButton(
                       label: 'Add Book',
                       icon: Icons.add,

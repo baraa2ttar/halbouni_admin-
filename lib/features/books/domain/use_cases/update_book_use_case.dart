@@ -31,7 +31,6 @@ class UpdateBookUseCase extends UseCase<void, UpdateBookParams> {
       'image_url': book.imageUrl,
       'category_id': book.categoryId,
       'is_featured': book.isFeatured,
-      'rating': book.rating,
       'stock_quantity': book.stockQuantity,
       'author': book.author,
       'isbn': book.isbn,

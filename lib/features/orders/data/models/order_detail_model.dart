@@ -9,7 +9,12 @@ class OrderDetailModel extends OrderDetailEntity {
     final rawItems = json['order_items'];
     final items = rawItems is List
         ? rawItems
-            .map((row) => OrderItemModel.fromJson(row as Map<String, dynamic>))
+            .whereType<Map>()
+            .map(
+              (row) => OrderItemModel.fromJson(
+                Map<String, dynamic>.from(row),
+              ),
+            )
             .toList(growable: false)
         : const <OrderItemEntity>[];
 
@@ -19,8 +24,7 @@ class OrderDetailModel extends OrderDetailEntity {
     );
   }
 
-  /// Copy with a different customer email on the nested order. `order` is always
-  /// an `OrderModel` here, so the cast is safe.
+  /// Copy with a different customer email on the nested order.
   OrderDetailModel withOrderEmail(String? email) => OrderDetailModel(
         order: (order as OrderModel).withCustomerEmail(email),
         items: items,
@@ -44,17 +48,37 @@ class OrderItemModel extends OrderItemEntity {
     if (products is Map<String, dynamic>) {
       product = products;
     } else if (products is List && products.isNotEmpty) {
-      product = products.first as Map<String, dynamic>;
+      final first = products.first;
+      if (first is Map) {
+        product = Map<String, dynamic>.from(first);
+      }
     }
 
     return OrderItemModel(
-      id: json['id'] as String,
-      orderId: json['order_id'] as String,
-      productId: json['product_id'] as String,
-      quantity: (json['quantity'] as num).toInt(),
-      price: (json['price'] as num).toDouble(),
-      productName: product?['name'] as String?,
-      imageUrl: product?['image_url'] as String?,
+      id: _asString(json['id']) ?? '',
+      orderId: _asString(json['order_id']) ?? '',
+      productId: _asString(json['product_id']) ?? '',
+      quantity: _asInt(json['quantity']),
+      price: _asDouble(json['price']),
+      productName:
+          _asString(json['product_name']) ?? _asString(product?['name']),
+      imageUrl: _asString(product?['image_url']),
     );
   }
+}
+
+String? _asString(Object? value) {
+  if (value == null) return null;
+  final text = value.toString().trim();
+  return text.isEmpty ? null : text;
+}
+
+int _asInt(Object? value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+double _asDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }

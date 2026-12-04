@@ -28,6 +28,7 @@ class _DashboardViewBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageContent(
+      onRefresh: () => context.read<DashboardCubit>().fetchStats(),
       child: BlocBuilder<DashboardCubit, DashboardState>(
         builder: (context, state) {
           final stats = state is DashboardLoaded

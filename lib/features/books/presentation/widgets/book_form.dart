@@ -6,6 +6,7 @@ import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../categories/domain/entities/category_entity.dart';
 import '../../domain/entities/book_entity.dart';
+import '../validators/book_validators.dart';
 
 class BookForm extends StatefulWidget {
   final List<CategoryEntity> categories;
@@ -38,11 +39,7 @@ class _BookFormState extends State<BookForm> {
   late final TextEditingController _previewLinkController;
   late final TextEditingController _stockController;
   late bool _isFeatured;
-  late double _rating;
   String? _selectedCategoryId;
-
-  /// `products.rating` is `numeric(0, 5)`.
-  static const double maxRating = 5;
 
   @override
   void initState() {
@@ -52,7 +49,7 @@ class _BookFormState extends State<BookForm> {
     _descriptionController =
         TextEditingController(text: book?.description ?? '');
     _priceController = TextEditingController(
-      text: book != null ? book.price.toStringAsFixed(2) : '',
+      text: book != null ? book.price.round().toString() : '',
     );
     _imageUrlController = TextEditingController(text: book?.imageUrl ?? '');
     _authorController = TextEditingController(text: book?.author ?? '');
@@ -66,7 +63,6 @@ class _BookFormState extends State<BookForm> {
     _stockController =
         TextEditingController(text: (book?.stockQuantity ?? 0).toString());
     _isFeatured = book?.isFeatured ?? false;
-    _rating = (book?.rating ?? 0).clamp(0, maxRating);
     _selectedCategoryId = book?.categoryId;
   }
 
@@ -83,38 +79,6 @@ class _BookFormState extends State<BookForm> {
     _previewLinkController.dispose();
     _stockController.dispose();
     super.dispose();
-  }
-
-  /// A price has to be a real number and strictly greater than zero. NaN and
-  /// infinity both slip past `double.tryParse` guards elsewhere, and Postgres
-  /// will happily accept `NaN` into a `numeric` column.
-  static String? _validatePrice(String? raw) {
-    final value = raw?.trim() ?? '';
-    if (value.isEmpty) return 'Price is required';
-
-    final price = double.tryParse(value);
-    if (price == null) return 'Invalid price';
-    if (!price.isFinite) return 'Price must be a real number';
-    if (price <= 0) return 'Price must be greater than 0';
-    return null;
-  }
-
-  static String? _validateRating(double? value) {
-    if (value == null) return 'Rating is required';
-    if (!value.isFinite) return 'Rating must be a real number';
-    if (value < 0 || value > maxRating) {
-      return 'Rating must be between 0 and $maxRating';
-    }
-    return null;
-  }
-
-  static String? _validateStock(String? raw) {
-    final value = raw?.trim() ?? '';
-    if (value.isEmpty) return null;
-    final stock = int.tryParse(value);
-    if (stock == null) return 'Stock must be a whole number';
-    if (stock < 0) return 'Stock cannot be negative';
-    return null;
   }
 
   Future<void> _submit() async {
@@ -136,12 +100,13 @@ class _BookFormState extends State<BookForm> {
       description: _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
-      price: double.parse(_priceController.text.trim()),
+      price: int.parse(_priceController.text.trim()).toDouble(),
       imageUrl: _imageUrlController.text.trim(),
       categoryId: _selectedCategoryId!,
       categoryName: category.name,
       isFeatured: _isFeatured,
-      rating: _rating,
+      // Kept on the model for display, but never edited or sent by this form.
+      rating: widget.initialBook?.rating,
       author: _authorController.text.trim().isEmpty
           ? null
           : _authorController.text.trim(),
@@ -198,11 +163,11 @@ class _BookFormState extends State<BookForm> {
                   controller: _priceController,
                   decoration: const InputDecoration(
                     labelText: 'Price *',
-                    helperText: 'Must be greater than 0',
+                    helperText: 'Whole number of SYP, greater than 0',
                   ),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  validator: _validatePrice,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  validator: validateBookPrice,
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCategoryId,
@@ -226,36 +191,12 @@ class _BookFormState extends State<BookForm> {
                 TextFormField(
                   controller: _stockController,
                   decoration: const InputDecoration(
-                    labelText: 'Stock',
-                    helperText: 'products.stock_quantity',
+                    labelText: 'Stock *',
+                    helperText: 'Whole units currently available',
                   ),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: _validateStock,
-                ),
-                FormField<double>(
-                  initialValue: _rating,
-                  builder: (field) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Rating (0 - ${maxRating.toStringAsFixed(0)})',
-                        style: AppTextStyles.bodySmall,
-                      ),
-                      Slider(
-                        value: _rating,
-                        min: 0,
-                        max: maxRating,
-                        divisions: 10,
-                        label: _rating.toStringAsFixed(1),
-                        onChanged: (value) {
-                          field.didChange(value);
-                          setState(() => _rating = value);
-                        },
-                      ),
-                    ],
-                  ),
-                  validator: _validateRating,
+                  validator: validateBookStock,
                 ),
               ],
             ),
@@ -276,11 +217,14 @@ class _BookFormState extends State<BookForm> {
               contentPadding: EdgeInsets.zero,
             ),
             const SizedBox(height: 16),
-            Text('Book Details (optional)', style: AppTextStyles.heading3),
+            Text('Book Details', style: AppTextStyles.heading3),
             const SizedBox(height: 16),
             TextFormField(
               controller: _authorController,
-              decoration: const InputDecoration(labelText: 'Author'),
+              decoration: const InputDecoration(labelText: 'Author *'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Author is required'
+                  : null,
             ),
             const SizedBox(height: 16),
             ResponsiveGrid(

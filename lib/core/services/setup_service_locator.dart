@@ -29,11 +29,17 @@ import '../../features/dashboard/presentation/manager/dashboard_cubit/dashboard_
 import '../../features/orders/data/repos/orders_repo_impl.dart';
 import '../../features/orders/domain/repos/orders_repo.dart';
 import '../../features/orders/domain/use_cases/export_orders_csv_use_case.dart';
+import '../../features/orders/domain/use_cases/fetch_allowed_order_transitions_use_case.dart';
 import '../../features/orders/domain/use_cases/fetch_order_detail_use_case.dart';
 import '../../features/orders/domain/use_cases/fetch_orders_use_case.dart';
 import '../../features/orders/domain/use_cases/update_order_status_use_case.dart';
 import '../../features/orders/presentation/manager/order_detail_cubit/order_detail_cubit.dart';
 import '../../features/orders/presentation/manager/orders_cubit/orders_cubit.dart';
+import '../../features/settings/data/repos/settings_repo_impl.dart';
+import '../../features/settings/domain/repos/settings_repo.dart';
+import '../../features/settings/domain/use_cases/fetch_delivery_fee_use_case.dart';
+import '../../features/settings/domain/use_cases/set_delivery_fee_use_case.dart';
+import '../../features/settings/presentation/manager/settings_cubit/settings_cubit.dart';
 
 final getIt = GetIt.instance;
 
@@ -98,21 +104,34 @@ void setupServiceLocator() {
   );
   getIt.registerLazySingleton(() => FetchOrdersUseCase(getIt()));
   getIt.registerLazySingleton(() => FetchOrderDetailUseCase(getIt()));
+  getIt.registerLazySingleton(() => FetchAllowedOrderTransitionsUseCase(getIt()));
   getIt.registerLazySingleton(() => UpdateOrderStatusUseCase(getIt()));
   getIt.registerLazySingleton(() => ExportOrdersCsvUseCase(getIt()));
   getIt.registerFactory(
     () => OrdersCubit(
       fetchOrdersUseCase: getIt(),
+      fetchAllowedTransitionsUseCase: getIt(),
       updateOrderStatusUseCase: getIt(),
       exportOrdersCsvUseCase: getIt(),
     ),
   );
-  // Was built in an earlier session but never registered, so the detail
-  // screen (also never built until now) had no way to exist either.
   getIt.registerFactory(
     () => OrderDetailCubit(
       fetchOrderDetailUseCase: getIt(),
+      fetchAllowedTransitionsUseCase: getIt(),
       updateOrderStatusUseCase: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<SettingsRepo>(
+    () => SettingsRepoImpl(supabase: getIt()),
+  );
+  getIt.registerLazySingleton(() => FetchDeliveryFeeUseCase(getIt()));
+  getIt.registerLazySingleton(() => SetDeliveryFeeUseCase(getIt()));
+  getIt.registerFactory(
+    () => SettingsCubit(
+      fetchDeliveryFeeUseCase: getIt(),
+      setDeliveryFeeUseCase: getIt(),
     ),
   );
 

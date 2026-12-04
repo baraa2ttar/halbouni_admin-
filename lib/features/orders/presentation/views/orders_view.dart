@@ -6,15 +6,16 @@ import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
 import '../../../../core/services/setup_service_locator.dart';
 import '../../../../core/utils/csv_download.dart';
+import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/admin_shell.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_overlay.dart';
+import '../../domain/order_status.dart';
 import '../../domain/repos/orders_repo.dart';
 import '../manager/orders_cubit/orders_cubit.dart';
 import '../widgets/orders_data_table.dart';
-import '../widgets/status_badge.dart';
 
 class OrdersView extends StatelessWidget {
   const OrdersView({super.key});
@@ -43,33 +44,38 @@ class _OrdersViewBody extends StatelessWidget {
 
     if (!context.mounted || range == null) return;
 
-    // fetchOrders() lost its named `filters:` parameter when it was fixed to
-    // match how the cubit's own methods call it (positionally). Use the
-    // cubit's own setDateRange() instead of reconstructing OrderFilters by
-    // hand here — it already does exactly this against the cubit's current
-    // state, preserving the existing status filter.
     context.read<OrdersCubit>().setDateRange(range.start, range.end);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AdminPageContent(
-      child: BlocConsumer<OrdersCubit, OrdersState>(
-        listener: (context, state) {
-          if (state is OrdersFailure) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
-          final filters =
-              state is OrdersLoaded ? state.filters : const OrderFilters();
+    final isDesktop = ResponsiveUtils.isDesktop(context);
 
-          return LoadingOverlay(
+    return BlocConsumer<OrdersCubit, OrdersState>(
+      listener: (context, state) {
+        final message = switch (state) {
+          OrdersFailure(:final message) => message,
+          OrdersLoaded(:final feedbackMessage) => feedbackMessage,
+          _ => null,
+        };
+        if (message == null) return;
+        final isError = state is OrdersFailure ||
+            (state is OrdersLoaded && state.feedbackIsError);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: isError ? AppColors.error : AppColors.success,
+          ),
+        );
+      },
+      builder: (context, state) {
+        final cubit = context.read<OrdersCubit>();
+        final filters =
+            state is OrdersLoaded ? state.filters : const OrderFilters();
+
+        return AdminPageContent(
+          onRefresh: () => cubit.fetchOrders(),
+          child: LoadingOverlay(
             isLoading: state is OrdersLoading,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,14 +90,24 @@ class _OrdersViewBody extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (isDesktop) ...[
+                      CustomButton(
+                        label: 'Refresh',
+                        icon: Icons.refresh,
+                        isOutlined: true,
+                        onPressed: state is OrdersLoading
+                            ? null
+                            : () => cubit.fetchOrders(),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     CustomButton(
                       label: 'Export CSV',
                       icon: Icons.download,
                       isOutlined: true,
                       onPressed: state is OrdersLoaded
                           ? () async {
-                              final csv =
-                                  await context.read<OrdersCubit>().exportCsv();
+                              final csv = await cubit.exportCsv();
                               if (csv != null) {
                                 downloadCsv(
                                   csv,
@@ -110,7 +126,7 @@ class _OrdersViewBody extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SizedBox(
-                      width: 180,
+                      width: 200,
                       child: DropdownButtonFormField<String?>(
                         initialValue: filters.status,
                         decoration: const InputDecoration(
@@ -122,18 +138,15 @@ class _OrdersViewBody extends StatelessWidget {
                             value: null,
                             child: Text('All statuses'),
                           ),
-                          ...StatusBadge.statuses.map(
-                            (s) => DropdownMenuItem(
-                              value: s,
-                              child: Text(
-                                s[0].toUpperCase() + s.substring(1),
-                              ),
+                          ...orderStatuses.map(
+                            (status) => DropdownMenuItem(
+                              value: status,
+                              child: Text(orderStatusLabel(status)),
                             ),
                           ),
                         ],
-                        onChanged: (value) => context
-                            .read<OrdersCubit>()
-                            .setStatusFilter(value),
+                        onChanged: (value) =>
+                            cubit.setStatusFilter(value),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -147,8 +160,7 @@ class _OrdersViewBody extends StatelessWidget {
                     ),
                     if (filters.startDate != null || filters.status != null)
                       TextButton(
-                        onPressed: () =>
-                            context.read<OrdersCubit>().clearFilters(),
+                        onPressed: () => cubit.clearFilters(),
                         child: const Text('Clear filters'),
                       ),
                   ],
@@ -165,8 +177,7 @@ class _OrdersViewBody extends StatelessWidget {
                     child: switch (state) {
                       OrdersFailure() => ErrorView(
                           message: state.message,
-                          onRetry: () =>
-                              context.read<OrdersCubit>().fetchOrders(),
+                          onRetry: () => cubit.fetchOrders(),
                         ),
                       OrdersLoaded() when state.orders.isEmpty =>
                         const EmptyState(
@@ -175,9 +186,10 @@ class _OrdersViewBody extends StatelessWidget {
                         ),
                       OrdersLoaded() => OrdersDataTable(
                           orders: state.orders,
-                          onStatusChanged: (id, status) => context
-                              .read<OrdersCubit>()
-                              .updateStatus(id, status),
+                          transitionsByStatus: state.transitionsByStatus,
+                          isUpdating: state.isUpdating,
+                          onStatusChanged: (id, status) =>
+                              cubit.updateStatus(id, status),
                         ),
                       _ => const SizedBox(height: 300),
                     },
@@ -185,9 +197,9 @@ class _OrdersViewBody extends StatelessWidget {
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

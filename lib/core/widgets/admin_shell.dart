@@ -224,18 +224,32 @@ class AdminPageContent extends StatelessWidget {
   final Widget child;
   final Widget? headerAction;
 
+  /// When provided, phones/tablets get a pull-to-refresh gesture. Desktop
+  /// screens add their own visible Refresh button instead.
+  final Future<void> Function()? onRefresh;
+
   const AdminPageContent({
     super.key,
     required this.child,
     this.headerAction,
+    this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    final scrollView = SingleChildScrollView(
+      physics: onRefresh == null
+          ? null
+          : const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.all(ResponsiveUtils.contentPadding(context)),
       child: child,
     );
+
+    if (onRefresh != null && !ResponsiveUtils.isDesktop(context)) {
+      return RefreshIndicator(onRefresh: onRefresh!, child: scrollView);
+    }
+
+    return scrollView;
   }
 }
 

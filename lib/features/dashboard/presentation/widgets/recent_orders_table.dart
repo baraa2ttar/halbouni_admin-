@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constant/app_colors.dart';
 import '../../../../core/constant/app_text_styles.dart';
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../orders/domain/entities/order_entity.dart';
 import '../../../orders/presentation/widgets/status_badge.dart';
 
@@ -33,6 +36,7 @@ class RecentOrdersTable extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        showCheckboxColumn: false,
         headingRowColor: WidgetStateProperty.all(AppColors.divider),
         headingTextStyle: AppTextStyles.label.copyWith(
           fontWeight: FontWeight.w700,
@@ -41,17 +45,21 @@ class RecentOrdersTable extends StatelessWidget {
         dataRowMinHeight: 52,
         columns: const [
           DataColumn(label: Text('Order')),
+          DataColumn(label: Text('Customer')),
           DataColumn(label: Text('Total')),
           DataColumn(label: Text('Status')),
           DataColumn(label: Text('Date')),
         ],
         rows: orders.map((order) {
           return DataRow(
+            onSelectChanged: (_) =>
+                context.push(AppRouter.orderDetailPath(order.id)),
             cells: [
-              DataCell(Text(order.id.substring(0, 8))),
-              DataCell(Text('\$${order.total.toStringAsFixed(2)}')),
+              DataCell(Text(order.reference)),
+              DataCell(Text(order.displayCustomerName)),
+              DataCell(Text(formatSyp(order.total))),
               DataCell(StatusBadge(status: order.status)),
-              DataCell(Text(dateFormat.format(order.createdAt))),
+              DataCell(Text(dateFormat.format(order.createdAt.toLocal()))),
             ],
           );
         }).toList(),

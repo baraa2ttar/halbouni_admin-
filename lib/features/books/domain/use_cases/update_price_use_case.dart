@@ -22,16 +22,21 @@ class UpdatePriceUseCase extends UseCase<void, UpdatePriceParams> {
 
   @override
   Future<Either<Failure, void>> call([UpdatePriceParams? param]) async {
-    // Same rule the form enforces: a price has to be a real, strictly
-    // positive number. NaN and infinities are rejected here too so the
-    // inline table editor cannot write them straight to the database.
-    if (!param!.newPrice.isFinite || param.newPrice <= 0) {
+    // Same rule the form enforces: money is a whole number of new Syrian
+    // pounds and strictly positive. NaN, infinities and decimals are rejected
+    // here too so the inline table editor cannot write them straight to the
+    // database.
+    final newPrice = param!.newPrice;
+    if (!newPrice.isFinite || newPrice <= 0) {
       return left(const ValidationFailure('Price must be greater than 0.'));
+    }
+    if (newPrice != newPrice.roundToDouble()) {
+      return left(const ValidationFailure('Price must be a whole number.'));
     }
 
     return booksRepo.updateBook(
       param.bookId,
-      {'price': param.newPrice},
+      {'price': newPrice},
     );
   }
 }

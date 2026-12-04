@@ -13,6 +13,7 @@ import '../../features/categories/presentation/views/categories_view.dart';
 import '../../features/dashboard/presentation/views/dashboard_view.dart';
 import '../../features/orders/presentation/views/order_detail_view.dart';
 import '../../features/orders/presentation/views/orders_view.dart';
+import '../../features/settings/presentation/views/settings_view.dart';
 import 'go_router_refresh_stream.dart';
 
 abstract class AppRouter {
@@ -24,6 +25,7 @@ abstract class AppRouter {
   static const kCategories = '/categories';
   static const kOrders = '/orders';
   static const kOrderDetail = '/orders/:id';
+  static const kSettings = '/settings';
 
   static String orderDetailPath(String id) => '/orders/$id';
 
@@ -84,6 +86,10 @@ abstract class AppRouter {
           GoRoute(
             path: kOrders,
             builder: (_, __) => const OrdersView(),
+          ),
+          GoRoute(
+            path: kSettings,
+            builder: (_, __) => const SettingsView(),
           ),
         ],
       ),

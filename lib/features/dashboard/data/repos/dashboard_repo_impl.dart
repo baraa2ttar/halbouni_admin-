@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/errors/friendly_error.dart';
 import '../../../orders/data/models/order_model.dart';
 import '../../../orders/domain/entities/order_entity.dart';
 import '../../domain/entities/async_section.dart';
@@ -39,13 +40,13 @@ class DashboardRepoImpl implements DashboardRepo {
     try {
       final data = await _supabase.rpc('admin_dashboard_kpis') as Map;
       return AsyncSection.success(KpiData(
-        totalBooks: (data['total_books'] as num).toInt(),
-        totalOrders: (data['total_orders'] as num).toInt(),
-        totalRevenue: (data['total_revenue'] as num).toDouble(),
-        pendingOrders: (data['pending_orders'] as num).toInt(),
+        totalBooks: _asInt(data['total_books']),
+        totalOrders: _asInt(data['total_orders']),
+        totalRevenue: _asDouble(data['total_revenue']),
+        pendingOrders: _asInt(data['pending_orders']),
       ));
     } catch (e) {
-      return AsyncSection.error(_extractError(e));
+      return AsyncSection.error(FriendlyErrors.from(e));
     }
   }
 
@@ -54,16 +55,20 @@ class DashboardRepoImpl implements DashboardRepo {
   /// *viewer's* local calendar day — the previous version compared
   /// `createdAt` (UTC) directly against a local `DateTime.now()`-based day,
   /// so for anyone east of UTC, early-morning orders landed on the wrong bar.
+  ///
+  /// Revenue means money actually collected, so only `delivered` orders count.
   Future<AsyncSection<List<RevenueDataPoint>>> _fetchRevenue() async {
     try {
       final since = DateTime.now().toUtc().subtract(const Duration(days: 8));
       final ordersData = await _supabase
           .from('orders')
           .select('total, status, created_at')
+          .eq('status', 'delivered')
           .gte('created_at', since.toIso8601String());
 
       final orders = (ordersData as List)
-          .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((e) => OrderModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
       final now = DateTime.now();
@@ -72,7 +77,6 @@ class DashboardRepoImpl implements DashboardRepo {
             .subtract(Duration(days: 6 - index));
 
         final dayRevenue = orders.where((o) {
-          if (o.status != 'paid') return false;
           final local = o.createdAt.toLocal();
           return local.year == day.year &&
               local.month == day.month &&
@@ -84,7 +88,7 @@ class DashboardRepoImpl implements DashboardRepo {
 
       return AsyncSection.success(revenueByDay);
     } catch (e) {
-      return AsyncSection.error(_extractError(e));
+      return AsyncSection.error(FriendlyErrors.from(e));
     }
   }
 
@@ -92,17 +96,20 @@ class DashboardRepoImpl implements DashboardRepo {
     try {
       final ordersData = await _supabase
           .from('orders')
-          .select('id, user_id, total, status, created_at, notes, profiles(email)')
+          .select('id, user_id, total, status, created_at, notes, '
+              'customer_name, customer_phone, delivery_area, '
+              'delivery_address, delivery_fee, profiles(email)')
           .order('created_at', ascending: false)
           .limit(5);
 
       final orders = (ordersData as List)
-          .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((e) => OrderModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
       return AsyncSection.success(orders);
     } catch (e) {
-      return AsyncSection.error(_extractError(e));
+      return AsyncSection.error(FriendlyErrors.from(e));
     }
   }
 
@@ -120,23 +127,28 @@ class DashboardRepoImpl implements DashboardRepo {
           .order('stock_quantity')
           .limit(5);
 
-      final items = (data as List).map((item) {
-        final map = item as Map<String, dynamic>;
-        return LowStockItem(
-          id: map['id'] as String,
-          name: map['name'] as String,
-          stock: (map['stock_quantity'] as num).toInt(),
-        );
-      }).toList();
+      final items = (data as List)
+          .whereType<Map>()
+          .map((item) => LowStockItem(
+                id: item['id']?.toString() ?? '',
+                name: item['name']?.toString() ?? 'Unnamed product',
+                stock: _asInt(item['stock_quantity']),
+              ))
+          .toList();
 
       return AsyncSection.success(items);
     } catch (e) {
-      return AsyncSection.error(_extractError(e));
+      return AsyncSection.error(FriendlyErrors.from(e));
     }
   }
+}
 
-  String _extractError(Object e) {
-    if (e is PostgrestException) return e.message;
-    return e.toString();
-  }
+int _asInt(Object? value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+double _asDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }
